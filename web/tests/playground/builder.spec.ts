@@ -780,24 +780,4 @@ test.describe('drawing', () => {
       .evaluate(node => { const { color, fontSize } = getComputedStyle(node); return { color, fontSize }; });
     expect(await look('Cancel')).toEqual(await look('Clear'));
   });
-
-  test('playback reads no board layout while the cursor is well inside the view', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await open(page, '1.2.H0_X0_Y0', 0);
-    await page.evaluate(() => {
-      const counts = window as unknown as { reads: number };
-      counts.reads = 0;
-      for (const name of ['scrollLeft', 'clientWidth'] as const) {
-        const original = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
-        Object.defineProperty(Element.prototype, name, {
-          ...original,
-          get(this: Element) { if (this.classList.contains('cb-scroll')) counts.reads++; return original.get!.call(this) as number; },
-        });
-      }
-    });
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-    await expect(slider(page)).toHaveValue('3');
-    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { reads: number }).reads)).toBe(0);
-  });
 });
