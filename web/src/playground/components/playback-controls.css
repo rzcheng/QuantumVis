@@ -1,0 +1,64 @@
+.pc { container-type: inline-size; margin: 0; }
+.pc:focus { outline: none; }
+.pc:focus-visible { outline: 2px solid var(--accent); }
+.pc p { margin: 0; }
+
+.pc-status { display: flex; align-items: baseline; white-space: pre; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pc-count { font-weight: 600; }
+.pc-separator { color: var(--muted); }
+.pc-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pc-exponent { margin-left: auto; padding-left: 16px; color: var(--muted); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.pc-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.pc-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; margin: 10px 0 8px; }
+.pc-transport { display: flex; gap: 6px; }
+.pc-button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; }
+.pc-primary { width: 52px; border-color: var(--accent); color: var(--accent); }
+.pc-button[aria-disabled="true"], .pc-button[aria-disabled="true"]:hover { color: #727c82; border-color: var(--border); background: transparent; cursor: default; }
+.pc-button:focus-visible, .pc-speed select:focus-visible { outline-offset: 2px; }
+.pc-icon { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+/* the native slider takes all input; the rail below it is drawn to show positions between steps. */
+.pc-scrubber { position: relative; height: 40px; }
+.pc-scrubber input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.pc-scrubber input::-webkit-slider-thumb { width: 20px; height: 40px; }
+.pc-scrubber input::-moz-range-thumb { width: 20px; height: 40px; border: 0; }
+.pc-scrubber input:disabled { cursor: default; }
+.pc-rail { position: absolute; top: 0; bottom: 0; left: 10px; right: 10px; pointer-events: none; }
+.pc-rail::before, .pc-fill { content: ""; position: absolute; top: 19px; left: 0; height: 2px; }
+.pc-rail::before { right: 0; background: #657179; }
+.pc-fill { width: calc(var(--pc-position) * 100%); background: var(--accent); }
+.pc-mark { position: absolute; top: 15px; width: 2px; height: 10px; margin-left: -1px; background: #657179; }
+.pc-mark.pc-passed { background: var(--accent); }
+.pc-thumb { position: absolute; top: 12px; left: calc(var(--pc-position) * 100%); width: 16px; height: 16px; margin-left: -8px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
+.pc-scrubber input:hover:not(:disabled) + .pc-rail .pc-thumb { background: #35544e; }
+.pc-scrubber input:active:not(:disabled) + .pc-rail .pc-thumb { background: var(--accent); }
+.pc-scrubber input:focus-visible + .pc-rail .pc-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pc-scrubber input:disabled + .pc-rail .pc-thumb { border-color: #657179; }
+
+.pc-speed { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.pc-speed select { color: #e4e8e9; padding: 6px 8px; font-variant-numeric: tabular-nums; }
+
+.pc-note { color: var(--muted); font-size: 13px; }
+.pc-power { white-space: nowrap; font-style: italic; }
+.pc-power sup { font-size: 0.8em; line-height: 0; }
+
+@container (max-width: 620px) {
+  .pc-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin-top: 4px; }
+  .pc-scrubber { grid-column: 1 / -1; grid-row: 1; }
+  .pc-speed span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container (max-width: 330px) {
+  .pc-controls { column-gap: 8px; }
+  .pc-transport { gap: 4px; }
+  .pc-primary { width: 40px; }
+  .pc-speed select { width: 60px; padding: 6px 2px; }
+}
+@container (max-width: 283px) {
+  .pc-controls { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .pc-rail::before, .pc-mark { background: CanvasText; }
+  .pc-fill, .pc-mark.pc-passed { background: Highlight; }
+  .pc-thumb { border-color: Highlight; background: Canvas; }
+}
