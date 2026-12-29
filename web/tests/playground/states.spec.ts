@@ -392,3 +392,127 @@ test('a cancelled amplitude has no phase, while a tiny real one keeps its phase'
   await expect(rows(page).nth(1).locator('td')).toHaveText(['0.000000 − 0.000001i', '0.000000', '−0.5000π']);
   await expect(column(1).locator('.av-hand')).toHaveCount(1);
 });
+
+test('axis labels never touch the outline of the ball', async ({ page }) => {
+  for (const [circuit, width] of [['1.1.H0', 1280], ['1.2.H0_CX0-1', 1280], ['1.3.H0_CX0-1', 1280], ['1.6.H0', 1280], ['1.2.H0', 390]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, circuit);
+    const crossing = await page.locator('.bs-svg').evaluateAll(drawings => drawings.flatMap(svg => {
+      const ball = svg.querySelector('.bs-outline')!.getBoundingClientRect();
+      const [cx, cy, radius] = [ball.x + ball.width / 2, ball.y + ball.height / 2, ball.width / 2];
+      return Array.from(svg.querySelectorAll('text'), text => {
+        const box = text.getBoundingClientRect();
+        // the line box is taller than the glyphs, so only the middle half is compared.
+        const [top, bottom] = [box.y + box.height / 4 - cy, box.bottom - box.height / 4 - cy];
+        const [left, right] = [box.x - cx, box.right - cx];
+        const nearest = Math.hypot(left > 0 ? left : right < 0 ? right : 0, top > 0 ? top : bottom < 0 ? bottom : 0);
+        const farthest = Math.hypot(Math.max(-left, right), Math.max(-top, bottom));
+        return nearest < radius + 2 && farthest > radius - 2 ? text.textContent : null;
+      }).filter(label => label !== null);
+    }));
+    expect(crossing, `${circuit} at ${width}`).toEqual([]);
+  }
+});
+
+test('values of neighbouring qubits are clearly further apart than values of one qubit', async ({ page }) => {
+  for (const [circuit, width] of [['1.3.H0_CX0-1_CX1-2', 1280], ['1.6.H0', 1280], ['1.3.H0', 1600], ['1.2.H0', 390]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, circuit);
+    const boxes = await page.locator('.bs-readout').evaluateAll(readouts => readouts.map(readout => {
+      const text = Array.from(readout.querySelectorAll('.bs-name > *, .bs-components span > *'), part => part.getBoundingClientRect());
+      return { left: Math.min(...text.map(box => box.left)), right: Math.max(...text.map(box => box.right)), top: text[0].top };
+    }));
+    for (const [index, box] of boxes.slice(1).entries()) {
+      if (Math.abs(box.top - boxes[index].top) < 5) expect(box.left - boxes[index].right).toBeGreaterThanOrEqual(24);
+    }
+  }
+});
+
+test('nothing below the spheres moves when the entanglement sentence changes', async ({ page }) => {
+  for (const [circuit, last] of [['1.3.H0_CX0-1_CX1-2', 3], ['1.4.H0_CX0-1_CX1-2', 3], ['1.6.H0_CX0-1_CX1-2_CX2-3_CX3-4', 5]] as const) {
+    for (const width of [360, 390, 480, 560, 768, 1100, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, circuit, 0);
+      const slider = page.getByRole('slider', { name: 'Step', exact: true });
+      const heights: number[] = [];
+      for (let step = 0; step <= last; step++) {
+        await slider.fill(String(step));
+        await expect(slider).toHaveValue(String(step));
+        heights.push((await page.locator('.bs-panel').boundingBox())!.height);
+      }
+      expect(new Set(heights).size, `${circuit} at ${width}: ${heights.join(', ')}`).toBe(1);
+    }
+  }
+});
+
+test('the basis state picker stays inside the amplitude panel', async ({ page }) => {
+  for (const circuit of ['1.1.H0', '1.2.H0', '1.3.H0', '1.4.H0', '1.6.H0']) {
+    await open(page, circuit);
+    for (const width of [360, 390, 760, 768, 1100, 1140, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.locator('.av-view').evaluate(view => {
+        const edge = view.getBoundingClientRect().right;
+        return Math.max(...Array.from(view.querySelectorAll('.av-picker button, .av-values dd'), part => part.getBoundingClientRect().right)) - edge;
+      });
+      expect(overflow, `${circuit} at ${width}`).toBeLessThanOrEqual(0.5);
+    }
+  }
+});
+
+test('stepping to the first or last basis state keeps keyboard focus', async ({ page }) => {
+  await open(page, '1.2.H0_CX0-1');
+  const next = page.getByRole('button', { name: 'Next basis state' });
+  const previous = page.getByRole('button', { name: 'Previous basis state' });
+  const shown = page.locator('.av-picker strong');
+  await expect(previous).toBeDisabled();
+  await next.focus();
+  for (let press = 0; press < 4; press++) await page.keyboard.press('Enter');
+  await expect(shown).toHaveText('|11⟩');
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await previous.focus();
+  for (let press = 0; press < 4; press++) await page.keyboard.press('Enter');
+  await expect(shown).toHaveText('|00⟩');
+  await expect(previous).toBeFocused();
+});
+
+test('reduced-motion playback announces the amplitudes once, where it stops', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '1.3.H0_H1_T0_X2', 0);
+  await page.getByRole('combobox', { name: 'Speed' }).selectOption('0.5');
+  // let the summary for the new position pass before counting.
+  await page.waitForTimeout(2000);
+  const status = page.locator('.av-view [role="status"]');
+  await status.evaluate(node => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    new MutationObserver(() => { if (node.textContent) heard.push(node.textContent); })
+      .observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Step', exact: true })).toHaveValue('4', { timeout: 15000 });
+  await expect(status).toContainText('|100⟩, probability 0.2500', { timeout: 5000 });
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toHaveLength(1);
+});
+
+test('forced colours show the chosen bar height and keep sphere labels in system colours', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme });
+    await open(page, '1.2.H0');
+    const look = (name: string) => page.locator('.av-scale label', { hasText: name }).evaluate(label => {
+      const { backgroundColor, color } = getComputedStyle(label);
+      return { backgroundColor, color };
+    });
+    const [magnitude, probability] = [await look('Magnitude'), await look('Probability')];
+    expect(magnitude.backgroundColor).not.toBe(probability.backgroundColor);
+    expect(magnitude.color).not.toBe(probability.color);
+    const label = await page.locator('.bs-label').first().evaluate(text => {
+      const probe = document.createElement('p');
+      probe.style.cssText = 'color: CanvasText; background: Canvas';
+      document.body.append(probe);
+      const [system, own] = [getComputedStyle(probe), getComputedStyle(text)];
+      return { fill: own.fill === system.color, halo: own.stroke === system.backgroundColor };
+    });
+    expect(label).toEqual({ fill: true, halo: true });
+  }
+});

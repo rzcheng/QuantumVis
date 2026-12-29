@@ -14,7 +14,7 @@
 .av-scale input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .av-scale label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 2; }
 
-.av-caption { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.av-caption { margin: 10px 0 0; font-size: 13px; color: var(--muted); text-wrap: balance; }
 .av-chart { --av-height: 208px; --av-min: 34px; --av-dial: 30px; display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 10px; }
 .av-axis { position: relative; height: var(--av-height); margin-top: 10px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
 .av-axis span { position: absolute; right: 8px; transform: translateY(50%); line-height: 1; }
@@ -41,7 +41,7 @@
 .av-n32, .av-n64 { --av-min: 18px; --av-dial: 20px; }
 .av-n32 .av-bits, .av-n64 .av-bits { writing-mode: vertical-rl; font-size: 12px; }
 .av-n64 .av-bar { width: calc(100% - 3px); }
-.av-order { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.av-order { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-wrap: balance; }
 .av-scroll-hint { display: none; }
 
 .av-readout { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px 28px; align-items: center; margin-top: 18px; padding: 16px 0; border-block: 1px solid var(--border); }
@@ -53,6 +53,7 @@
 .av-picker { display: flex; align-items: center; gap: 12px; }
 .av-picker strong { min-width: 9ch; text-align: center; font-size: 17px; font-weight: 500; }
 .av-picker button { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+.av-picker button[aria-disabled="true"], .av-picker button[aria-disabled="true"]:hover { color: #828b91; border-color: var(--border); background: transparent; cursor: default; }
 .av-picker svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .av-values { display: grid; grid-template-columns: 23ch repeat(3, minmax(0, 11ch)); gap: 10px 24px; margin: 14px 0 0; font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .av-values dt { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -105,6 +106,15 @@
   .av-table thead th, .av-table tfoot th { font-size: 12px; }
   .av-table th:first-child { padding-left: 0; }
 }
+@container (max-width: 345px) {
+  .av-picker { gap: 6px; }
+  .av-picker strong { min-width: 0; font-size: 15px; }
+}
+@container (max-width: 285px) {
+  .av-readout { grid-template-columns: 88px minmax(0, 1fr); gap: 6px 12px; }
+  .av-wheel { width: 88px; }
+  .av-wheel text { font-size: 18px; }
+}
 @container (max-width: 330px) {
   .av-chart { --av-min: 27px; }
   .av-n16 { --av-min: 15px; }
@@ -112,10 +122,16 @@
   .av-table { font-size: 11px; }
   .av-table th, .av-table td { padding-inline: 4px; }
   .av-phase-cell { gap: 5px; }
-  .av-picker { gap: 4px; }
-  .av-picker strong { min-width: 8.5ch; font-size: 15px; }
 }
 @media (forced-colors: active) {
   .av-bar, .av-phase-cell i, .av-wheel-arc { forced-color-adjust: none; }
+  .av-bar { outline: 1px solid CanvasText; }
   .av-active { outline: 1px solid Highlight; outline-offset: -1px; }
+  .av-scale .av-checked { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+  .av-scale .av-checked .mono { color: HighlightText; }
+  .av-scale .av-checked:has(:focus-visible) { outline-color: CanvasText; }
+  .av-wheel text { fill: CanvasText; }
+  .av-hand, .av-wheel-hand, .av-ring, .av-undefined { stroke: CanvasText; }
+  .av-wheel-hub { fill: CanvasText; }
+  .av-picker button[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }

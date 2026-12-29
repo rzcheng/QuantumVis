@@ -105,48 +105,103 @@ export interface PlacedLabel {
   // pixels from the sphere centre, y up; the middle of the text.
   readonly x: number;
   readonly y: number;
+  readonly width: number;
+  readonly height: number;
   readonly front: boolean;
 }
 
 export const LABEL_WIDTH = 32;
 export const LABEL_HEIGHT = 18;
 // space around the ball that fits every label box in every view.
-export const LABEL_MARGIN = 33;
-const LABEL_GAP = 16;
+export const LABEL_MARGIN = 37;
 
-function separate(a: { x: number; y: number }, b: { x: number; y: number }, width: number, height: number) {
-  return { x: width - Math.abs(a.x - b.x), y: height - Math.abs(a.y - b.y) };
+export interface LabelSize {
+  readonly fontSize: number;
+  readonly height: number;
+  // from an axis end to the middle of its label.
+  readonly gap: number;
+  readonly margin: number;
+  // on small spheres only the poles, which never leave the vertical axis, have room for a full ket.
+  readonly short: boolean;
+  readonly width: (text: string) => number;
 }
 
-// each label starts just outside its axis end, then overlapping boxes are pushed apart.
-export function placeLabels(rotation: Rotation, radius: number, scale = 1): PlacedLabel[] {
-  const [width, height, gap] = [LABEL_WIDTH * scale, LABEL_HEIGHT * scale, LABEL_GAP * scale];
-  const labels = AXIS_ENDS.map(({ label, vector }) => {
+export const FULL_LABELS: LabelSize = {
+  fontSize: 14, height: LABEL_HEIGHT, gap: 16, margin: LABEL_MARGIN, short: false, width: () => LABEL_WIDTH,
+};
+export const COMPACT_LABELS: LabelSize = {
+  fontSize: 13, height: 16, gap: 12, margin: 22, short: true, width: text => 2 + 8 * text.length,
+};
+
+type Box = Pick<PlacedLabel, 'x' | 'y' | 'width' | 'height'>;
+
+const OUTSIDE_CLEARANCE = 4;
+const INSIDE_CLEARANCE = 3;
+
+function overlapOf(a: Box, b: Box) {
+  return { x: (a.width + b.width) / 2 - Math.abs(a.x - b.x), y: (a.height + b.height) / 2 - Math.abs(a.y - b.y) };
+}
+
+function touchesOutline({ x, y, width, height }: Box, radius: number): boolean {
+  const nearest = Math.hypot(Math.max(0, Math.abs(x) - width / 2), Math.max(0, Math.abs(y) - height / 2));
+  const farthest = Math.hypot(Math.abs(x) + width / 2, Math.abs(y) + height / 2);
+  return nearest < radius + OUTSIDE_CLEARANCE - 1e-6 && farthest > radius - INSIDE_CLEARANCE;
+}
+
+// slides a box away from the centre until its nearest point clears the outline.
+function pushOutside<T extends Box>(box: T, radius: number): T {
+  const reach = radius + OUTSIDE_CLEARANCE;
+  const [halfWidth, halfHeight] = [box.width / 2, box.height / 2];
+  const length = Math.hypot(box.x, box.y);
+  const [ux, uy] = length > 1e-6 ? [box.x / length, box.y / length] : [0, 1];
+  const [across, up] = [Math.abs(ux), Math.abs(uy)];
+  // a corner is nearest on the diagonals, otherwise a side.
+  const middle = across * halfWidth + up * halfHeight;
+  let distance = middle + Math.sqrt(middle ** 2 + reach ** 2 - halfWidth ** 2 - halfHeight ** 2);
+  if (across * distance < halfWidth) distance = (reach + halfHeight) / up;
+  else if (up * distance < halfHeight) distance = (reach + halfWidth) / across;
+  return { ...box, x: ux * distance, y: uy * distance };
+}
+
+const offOutline = <T extends Box>(box: T, radius: number): T => touchesOutline(box, radius) ? pushOutside(box, radius) : box;
+
+// each label starts just past its axis end and never straddles the outline; overlapping boxes are pushed apart.
+export function placeLabels(rotation: Rotation, radius: number, size: LabelSize = FULL_LABELS): PlacedLabel[] {
+  const labels = AXIS_ENDS.map(({ label: ket, vector }) => {
     const p = project(rotation, vector);
     const length = Math.hypot(p.x, p.y);
     const front = p.depth >= 0;
+    const label = size.short && vector.z === 0 ? ket.slice(1, -1) : ket;
     // an axis seen end-on has no outward direction: near label below, far label above.
     const [dx, dy] = length > 1e-6 ? [p.x / length, p.y / length] : [0, front ? -1 : 1];
-    return { label, front, x: p.x * radius + dx * gap, y: p.y * radius + dy * gap };
+    return offOutline({
+      label, front, width: size.width(label), height: size.height,
+      x: p.x * radius + dx * size.gap, y: p.y * radius + dy * size.gap,
+    }, radius);
   });
   for (let pass = 0; pass < 60; pass += 1) {
     let moved = false;
     for (let i = 0; i < labels.length; i += 1) {
       for (let j = i + 1; j < labels.length; j += 1) {
         const [a, b] = [labels[i], labels[j]];
-        const { x: overlapX, y: overlapY } = separate(a, b, width, height);
-        if (overlapX <= 1e-6 || overlapY <= 1e-6) continue;
+        const overlap = overlapOf(a, b);
+        if (overlap.x <= 1e-6 || overlap.y <= 1e-6) continue;
         moved = true;
-        if (overlapY <= overlapX) {
+        // stacked labels outside the ball would leave the drawing, so they part along the outline instead.
+        const beyond = [a, b].some(box => Math.hypot(box.x, box.y) > radius);
+        const vertical = beyond ? Math.abs(a.x + b.x) > Math.abs(a.y + b.y) : overlap.y <= overlap.x;
+        if (vertical) {
           const tie = a.front ? -1 : 1;
-          const push = (overlapY / 2) * (Math.abs(a.y - b.y) > 1e-6 ? Math.sign(a.y - b.y) : tie);
+          const push = (overlap.y / 2) * (Math.abs(a.y - b.y) > 1e-6 ? Math.sign(a.y - b.y) : tie);
           a.y += push;
           b.y -= push;
         } else {
-          const push = (overlapX / 2) * Math.sign(a.x - b.x);
+          const push = (overlap.x / 2) * (Math.abs(a.x - b.x) > 1e-6 ? Math.sign(a.x - b.x) : 1);
           a.x += push;
           b.x -= push;
         }
+        labels[i] = offOutline(a, radius);
+        labels[j] = offOutline(b, radius);
       }
     }
     if (!moved) break;
@@ -155,32 +210,44 @@ export function placeLabels(rotation: Rotation, radius: number, scale = 1): Plac
 }
 
 // moves a label crossed by the arrow by the shortest way clear: sideways, or out past the tip.
-export function clearArrow(labels: readonly PlacedLabel[], tipX: number, tipY: number, halfWidth: number, scale = 1): readonly PlacedLabel[] {
+export function clearArrow(labels: readonly PlacedLabel[], tipX: number, tipY: number, halfWidth: number, radius: number): readonly PlacedLabel[] {
   const length = Math.hypot(tipX, tipY);
   if (length < 1) return labels;
   const [ux, uy] = [tipX / length, tipY / length];
-  const [width, height] = [LABEL_WIDTH * scale, LABEL_HEIGHT * scale];
-  // half extents of the label box along and across the arrow.
-  const halfAlong = (width * Math.abs(ux) + height * Math.abs(uy)) / 2;
-  const halfAcross = (width * Math.abs(uy) + height * Math.abs(ux)) / 2;
-  return labels.map(label => {
+  // how far a box must move to pass the tip or to clear the shaft; not crossed when either is 0 or less.
+  const crossing = (label: PlacedLabel) => {
     const along = label.x * ux + label.y * uy;
     const across = label.y * ux - label.x * uy;
-    const ahead = length + halfAlong - along;
-    const beside = halfWidth + halfAcross - Math.abs(across);
-    if (ahead <= 0 || beside <= 0 || along + halfAlong <= 0) return label;
+    // half extents of the label box along and across the arrow.
+    const halfAlong = (label.width * Math.abs(ux) + label.height * Math.abs(uy)) / 2;
+    const halfAcross = (label.width * Math.abs(uy) + label.height * Math.abs(ux)) / 2;
+    const reach = halfWidth + halfAcross;
+    return { across, reach, ahead: length + halfAlong - along, beside: reach - Math.abs(across), behind: along + halfAlong <= 0 };
+  };
+  const crossed = (label: PlacedLabel) => {
+    const { ahead, beside, behind } = crossing(label);
+    return ahead > 1e-6 && beside > 1e-6 && !behind;
+  };
+  return labels.map(label => {
+    if (!crossed(label)) return label;
+    const { across, reach, ahead, beside } = crossing(label);
     const side = across < 0 ? -1 : 1;
     const shifted = (amount: number): PlacedLabel => ({ ...label, x: label.x - uy * amount, y: label.y + ux * amount });
+    const moves = [
+      { ...label, x: label.x + ux * ahead, y: label.y + uy * ahead },
+      shifted(side * beside),
+      shifted(-side * (reach + Math.abs(across))),
+    ];
+    const distance = (moved: PlacedLabel) => Math.hypot(moved.x - label.x, moved.y - label.y);
     const free = (moved: PlacedLabel) => labels.every(other => {
       if (other === label) return true;
-      const overlap = separate(moved, other, width, height);
+      const overlap = overlapOf(moved, other);
       return overlap.x <= 0 || overlap.y <= 0;
     });
-    const outward = { ...label, x: label.x + ux * ahead, y: label.y + uy * ahead };
-    const near = shifted(side * beside);
-    const far = shifted(-side * (halfWidth + halfAcross + Math.abs(across)));
-    const moves = ahead < beside ? [outward, near, far] : [near, far, outward];
-    return moves.find(free) ?? label;
+    const clear = [...moves, ...moves.map(moved => offOutline(moved, radius)), pushOutside(label, radius)]
+      .filter(moved => !crossed(moved) && free(moved))
+      .sort((a, b) => distance(a) - distance(b));
+    return clear.find(moved => !touchesOutline(moved, radius)) ?? clear[0] ?? label;
   });
 }
 

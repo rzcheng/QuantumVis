@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import type { BlochVector } from '../../types';
 import { AXIS_ENDS, GREAT_CIRCLES, clearArrow, placeLabels, project, splitGreatCircle } from './projection';
-import type { HalfCircle, Point, Rotation } from './projection';
+import type { HalfCircle, LabelSize, Point, Rotation } from './projection';
 
 const ARROW_CLEARANCE = 6;
 
@@ -52,11 +52,11 @@ export const FrameFront = memo(function FrameFront({ rotation, radius }: FramePr
   </g>;
 });
 
-export function FrameLabels({ rotation, radius, scale, vector }: FrameProps & { scale: number; vector: BlochVector }) {
-  const labels = useMemo(() => placeLabels(rotation, radius, scale), [rotation, radius, scale]);
+export function FrameLabels({ rotation, radius, size, vector }: FrameProps & { size: LabelSize; vector: BlochVector }) {
+  const labels = useMemo(() => placeLabels(rotation, radius, size), [rotation, radius, size]);
   const tip = project(rotation, vector);
-  return <g style={{ fontSize: `${14 * scale}px` }}>
-    {clearArrow(labels, tip.x * radius, tip.y * radius, ARROW_CLEARANCE, scale).map(({ label, x, y, front }) => <text key={label}
+  return <g style={{ fontSize: `${size.fontSize}px` }}>
+    {clearArrow(labels, tip.x * radius, tip.y * radius, ARROW_CLEARANCE, radius).map(({ label, x, y, front }) => <text key={label}
       className={`bs-label ${front ? '' : 'bs-label-far'}`} x={x.toFixed(2)} y={(-y).toFixed(2)} dy="0.35em" textAnchor="middle">{label}</text>)}
   </g>;
 }

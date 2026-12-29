@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
 import {
-  AXIS_ENDS, DEFAULT_VIEW, GREAT_CIRCLES, LABEL_HEIGHT, LABEL_MARGIN, LABEL_WIDTH,
+  AXIS_ENDS, COMPACT_LABELS, DEFAULT_VIEW, FULL_LABELS, GREAT_CIRCLES, LABEL_HEIGHT, LABEL_MARGIN, LABEL_WIDTH,
   arrowHead, clearArrow, orbit, placeLabels, project, rotationOf, splitGreatCircle,
 } from '../../src/playground/components/bloch/projection';
-import type { BlochView, HalfCircle, Point, Projected } from '../../src/playground/components/bloch/projection';
+import type { BlochView, HalfCircle, PlacedLabel, Point, Projected } from '../../src/playground/components/bloch/projection';
 import { describeVector, explainLengths, formatComponent, formatLength, isEntangled } from '../../src/playground/components/bloch/readout';
 import { MAX_FRAME_CHORD, MAX_FRAME_GAP, TRAIL_AGE, extendTrail, trailBands } from '../../src/playground/components/bloch/trail';
+import { blochVectors } from '../../src/playground/sim/bloch';
+import { runCircuit } from '../../src/playground/sim/simulator';
+import type { GateName, GateOp } from '../../src/playground/types';
 import type { TrailPoint } from '../../src/playground/components/bloch/trail';
 
 const X = { x: 1, y: 0, z: 0 };
@@ -131,6 +134,42 @@ test('axis labels never overlap and stay inside the drawing', () => {
   expect(reachY).toBeLessThanOrEqual(LABEL_MARGIN);
 });
 
+// distance from the ball's centre to the nearest and farthest point of a label box.
+function boxReach({ x, y, width, height }: PlacedLabel): readonly [number, number] {
+  const nearest = Math.hypot(Math.max(0, Math.abs(x) - width / 2), Math.max(0, Math.abs(y) - height / 2));
+  return [nearest, Math.hypot(Math.abs(x) + width / 2, Math.abs(y) + height / 2)];
+}
+
+for (const [name, size, radii] of [
+  ['full', FULL_LABELS, [70, 90, 110, 150]], ['compact', COMPACT_LABELS, [40, 50, 58, 76]],
+] as const) {
+  test(`${name} axis labels sit wholly inside or outside the ball, with or without an arrow`, () => {
+    const problems: string[] = [];
+    let reach = 0;
+    const check = (labels: readonly PlacedLabel[], radius: number, where: string) => labels.forEach((a, i) => {
+      const [nearest, farthest] = boxReach(a);
+      // the text is drawn with a 2 px halo, which must not cut the outline.
+      if (nearest < radius + 3.5 && farthest > radius - 2) problems.push(`${a.label} crosses ${where}`);
+      reach = Math.max(reach, Math.abs(a.x) + a.width / 2 - radius, Math.abs(a.y) + a.height / 2 - radius);
+      for (const b of labels.slice(i + 1)) {
+        if (Math.abs(a.x - b.x) < (a.width + b.width) / 2 - 0.5 && Math.abs(a.y - b.y) < (a.height + b.height) / 2 - 0.5) {
+          problems.push(`${a.label} on ${b.label} ${where}`);
+        }
+      }
+    });
+    for (const radius of radii) {
+      for (const view of VIEWS) check(placeLabels(rotationOf(view), radius, size), radius, `${radius} ${JSON.stringify(view)}`);
+      const rotation = rotationOf(DEFAULT_VIEW);
+      for (const { label, vector } of AXIS_ENDS) {
+        const tip = project(rotation, vector);
+        check(clearArrow(placeLabels(rotation, radius, size), tip.x * radius, tip.y * radius, 6, radius), radius, `${radius} arrow at ${label}`);
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(reach).toBeLessThanOrEqual(size.margin);
+  });
+}
+
 test('labels keep clear of the state arrow', () => {
   const crossed: string[] = [];
   let checked = 0;
@@ -140,7 +179,7 @@ test('labels keep clear of the state arrow', () => {
       for (const reach of [0.5, 1]) {
         const angle = (turn * Math.PI) / 180;
         const [tx, ty] = [Math.cos(angle) * reach * 120, Math.sin(angle) * reach * 120];
-        const labels = clearArrow(placeLabels(rotation, 120), tx, ty, 6);
+        const labels = clearArrow(placeLabels(rotation, 120), tx, ty, 6, 120);
         labels.forEach((label, i) => {
           checked += 1;
           for (let t = 0; t <= 1; t += 0.02) {
@@ -181,6 +220,22 @@ test('readout is signed, never shows negative zero, and does not round entanglem
   expect(isEntangled(nearly)).toBe(true);
   expect(isEntangled({ x: Math.SQRT1_2, y: 0, z: Math.SQRT1_2 })).toBe(false);
   expect(describeVector('q0', X)).toBe('Bloch sphere for q0: x 1.000, y 0.000, z 0.000, length 1.000');
+});
+
+test('a weakly entangled pair is not called separable, and rounding is not called entanglement', () => {
+  const gate = (name: GateName, target: number, angle: number | null = null, control: number | null = null): GateOp => (
+    { name, target, control, angle });
+  for (const angle of [4e-5, 4e-6]) {
+    const vectors = blochVectors(runCircuit({ numQubits: 2, operations: [gate('RY', 0, angle), gate('CX', 1, null, 0)] }));
+    expect(vectors.map(isEntangled)).toEqual([true, true]);
+    expect(formatLength(vectors[0])).toBe('>0.999');
+    expect(explainLengths(vectors)).toBe('Shorter than 1: q0 and q1 are each entangled with the rest.');
+  }
+  // cx twice undoes itself, so 128 gates end in a product state up to rounding.
+  const operations = Array.from({ length: 32 }, (_, k) => [
+    gate('RX', k % 6, 0.3 + k), gate('RZ', (k + 1) % 6, 1.7 * k), gate('CX', k % 6, null, (k + 1) % 6), gate('CX', k % 6, null, (k + 1) % 6),
+  ]).flat();
+  expect(blochVectors(runCircuit({ numQubits: 6, operations })).map(isEntangled)).toEqual(Array(6).fill(false));
 });
 
 test('explanation names the entangled qubits', () => {

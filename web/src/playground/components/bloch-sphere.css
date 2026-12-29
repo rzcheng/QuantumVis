@@ -4,12 +4,12 @@
 .bs-heading p { flex: 1; margin: 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .bs-heading button { font-size: 14px; }
 
-.bs-grid { --bs-columns: 1; display: grid; grid-template-columns: repeat(var(--bs-columns), minmax(0, 320px)); justify-content: center; gap: 18px 20px; margin-top: 8px; }
+.bs-grid { --bs-columns: 1; display: grid; grid-template-columns: repeat(var(--bs-columns), minmax(0, 320px)); justify-content: center; gap: 18px 24px; margin-top: 8px; }
 .bs-grid[data-count="1"] { grid-template-columns: minmax(0, 360px); }
 /* narrow: a single sphere stays large, more go two across. */
 .bs-grid:not([data-count="1"]) { --bs-columns: 2; }
 @container bs-panel (min-width: 400px) {
-  .bs-grid[data-count="3"] { --bs-columns: 3; column-gap: 12px; }
+  .bs-grid[data-count="3"] { --bs-columns: 3; }
 }
 @container bs-panel (min-width: 640px) {
   .bs-grid:is([data-count="5"], [data-count="6"]) { --bs-columns: 3; }
@@ -19,12 +19,10 @@
 }
 @container bs-panel (min-width: 800px) {
   .bs-grid[data-count="5"] { --bs-columns: 5; }
-  .bs-grid[data-count="6"] { --bs-columns: 6; column-gap: 12px; }
+  .bs-grid[data-count="6"] { --bs-columns: 6; }
 }
-@container bs-panel (max-width: 325px) { .bs-heading p { display: none; } }
-@container bs-panel (max-width: 459px) {
-  .bs-grid { column-gap: 16px; }
-}
+@container bs-panel (max-width: 345px) { .bs-heading { column-gap: 10px; } }
+@container bs-panel (max-width: 312px) { .bs-heading p { display: none; } }
 
 .bs-sphere { min-width: 0; }
 /* horizontal drags orbit, vertical swipes still scroll the page. */
@@ -67,11 +65,25 @@
 .bs-components > span { display: flex; gap: 6px; }
 .bs-components > span > span { min-width: 6ch; text-align: right; }
 .bs-components i { color: var(--muted); font-style: normal; }
-.bs-explain { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+.bs-explain { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); text-wrap: balance; }
 
-/* small spheres: axis names sit above their values. */
-.bs-small .bs-components > span { display: block; font-size: 12px; text-align: right; }
-.bs-small .bs-components > span > span { display: block; min-width: 0; }
-@media (max-width: 650px) {
-  .bs-panel { padding: 14px 12px; }
+/* room for the longest sentence at these widths, so the panel keeps its height during playback. */
+@container bs-panel (max-width: 430px) {
+  .bs-grid:not([data-count="1"]) + .bs-explain { min-height: calc(2lh + 13px); }
+}
+@container bs-panel (max-width: 500px) {
+  .bs-grid:is([data-count="5"], [data-count="6"]) + .bs-explain { min-height: calc(2lh + 13px); }
+}
+
+/* small spheres: one value per line, so a row never mixes numbers from different qubits. */
+.bs-small .bs-readout { max-width: 116px; }
+.bs-small .bs-components { display: block; line-height: 1.4; }
+.bs-small .bs-components > span { justify-content: space-between; }
+@media (forced-colors: active) {
+  .bs-ball, .bs-apex { fill: Canvas; }
+  .bs-arc, .bs-outline, .bs-axis, .bs-drop path { stroke: CanvasText; }
+  .bs-drop circle { fill: CanvasText; }
+  .bs-svg .bs-label, .bs-svg .bs-label-far { fill: CanvasText; stroke: Canvas; }
+  .bs-shaft, .bs-trail, .bs-base, .bs-zero circle { stroke: Highlight; }
+  .bs-cone, .bs-origin, .bs-base, .bs-zero .bs-zero-dot { fill: Highlight; }
 }

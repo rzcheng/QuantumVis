@@ -1,14 +1,14 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BlochVector, QuantumState } from '../types';
 import { blochVectors } from '../sim/bloch';
-import { DEFAULT_VIEW, LABEL_MARGIN, project, rotationOf } from './bloch/projection';
+import { COMPACT_LABELS, DEFAULT_VIEW, FULL_LABELS, project, rotationOf } from './bloch/projection';
 import type { BlochView } from './bloch/projection';
 import { describeVector, explainLengths, formatComponent, formatLength, isEntangled } from './bloch/readout';
 import { FrameBack, FrameFront, FrameLabels } from './bloch/SphereFrame';
 import { DropLine, StateArrow } from './bloch/StateArrow';
 import { TipTrail } from './bloch/TipTrail';
 import { useOrbit } from './bloch/useOrbit';
-import { useReducedMotion } from './bloch/useReducedMotion';
+import { useMediaQuery } from '../workspace/useMediaQuery';
 import './bloch-sphere.css';
 
 export type { BlochView } from './bloch/projection';
@@ -32,12 +32,12 @@ export default function BlochSphere({ vector, label, view, onView }: {
   vector: BlochVector; label: string; view: BlochView; onView: (view: BlochView) => void;
 }) {
   const { ref, width } = useWidth(280);
-  // small spheres get smaller labels, which may use the gap between spheres.
   const compact = width < 200;
-  const radius = Math.max(40, width / 2 - (compact ? 22 : LABEL_MARGIN));
+  const labelSize = compact ? COMPACT_LABELS : FULL_LABELS;
+  const radius = Math.max(40, width / 2 - labelSize.margin);
   const { azimuth, elevation } = view;
   const rotation = useMemo(() => rotationOf({ azimuth, elevation }), [azimuth, elevation]);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const { dragging, handlers } = useOrbit(view, onView, radius);
   const { x, y, z } = vector;
   const entangled = isEntangled(vector);
@@ -57,7 +57,7 @@ export default function BlochSphere({ vector, label, view, onView }: {
         {/* keyed so the trail survives passing behind the ball. */}
         {near ? [<FrameFront key="front" rotation={rotation} radius={radius} />, <g key="state">{state}</g>]
           : [<g key="state">{state}</g>, <FrameFront key="front" rotation={rotation} radius={radius} />]}
-        <FrameLabels rotation={rotation} radius={radius} scale={compact ? 0.88 : 1} vector={vector} />
+        <FrameLabels rotation={rotation} radius={radius} size={labelSize} vector={vector} />
       </svg>
     </div>
     <div className="bs-readout" aria-hidden="true">

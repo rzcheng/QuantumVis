@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, MouseEvent } from 'react';
+import { OPERATION_MS, SPEEDS } from '../playback/usePlayback';
 import type { QuantumState } from '../types';
 import { ZERO_MAGNITUDE, formatPhase, phaseColor, phaseOf } from './phaseColor';
 import './amplitude-view.css';
@@ -7,6 +8,8 @@ import './amplitude-view.css';
 type Scale = 'magnitude' | 'probability';
 
 const SETTLE_MS = 450;
+// longer than one step at the slowest speed: under reduced motion the state holds still between steps.
+const ANNOUNCE_MS = 1.25 * OPERATION_MS / Math.min(...SPEEDS);
 const HIDE_ZEROS_ABOVE = 16;
 const ANNOUNCED_STATES = 4;
 const AXIS_TICKS = [1, 0.75, 0.5, 0.25, 0];
@@ -44,14 +47,14 @@ function summarize(state: QuantumState): string {
 }
 
 // follows the state only once it has stopped changing, so assistive text skips animation frames.
-function useSettled(state: QuantumState): { state: QuantumState; changed: boolean } {
+function useSettled(state: QuantumState, delay: number): { state: QuantumState; changed: boolean } {
   const [settled, setSettled] = useState({ state, changed: false });
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSettled(previous => previous.state === state ? previous : { state, changed: true });
-    }, SETTLE_MS);
+    }, delay);
     return () => window.clearTimeout(timer);
-  }, [state]);
+  }, [state, delay]);
   return settled;
 }
 
@@ -128,6 +131,15 @@ function PhaseWheel({ phase }: { phase: number | null }) {
   </svg>;
 }
 
+function PickerButton({ label, icon, disabled, onPress }: {
+  label: string; icon: string; disabled: boolean; onPress: () => void;
+}) {
+  // aria-disabled keeps focus here at the first and last state.
+  return <button type="button" aria-label={label} aria-disabled={disabled} onClick={() => { if (!disabled) onPress(); }}>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d={icon} /></svg>
+  </button>;
+}
+
 function Readout({ state, index, onStep }: {
   state: QuantumState; index: number; onStep: (index: number) => void;
 }) {
@@ -139,13 +151,9 @@ function Readout({ state, index, onStep }: {
     <PhaseWheel phase={phase} />
     <div className="av-detail">
       <div className="av-picker">
-        <button type="button" aria-label="Previous basis state" disabled={index === 0} onClick={() => onStep(index - 1)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-        </button>
+        <PickerButton label="Previous basis state" icon="M10 3 5 8l5 5" disabled={index === 0} onPress={() => onStep(index - 1)} />
         <strong className="mono">|{basisBits(index, state.numQubits)}⟩</strong>
-        <button type="button" aria-label="Next basis state" disabled={index === state.real.length - 1} onClick={() => onStep(index + 1)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
-        </button>
+        <PickerButton label="Next basis state" icon="m6 3 5 5-5 5" disabled={index === state.real.length - 1} onPress={() => onStep(index + 1)} />
       </div>
       <dl className="av-values">
         <div><dt>Amplitude</dt><dd>{fixed(real)} {formatImaginary(imag)}</dd></div>
@@ -231,7 +239,8 @@ export default function AmplitudeView({ state }: { state: QuantumState }) {
   const [scale, setScale] = useState<Scale>('magnitude');
   const [picked, setPicked] = useState(0);
   const [tableOpen, setTableOpen] = useState(false);
-  const settled = useSettled(state);
+  const settled = useSettled(state, SETTLE_MS);
+  const rested = useSettled(state, ANNOUNCE_MS);
   const scroller = useRef<HTMLDivElement>(null);
   const baseId = useId();
   const { numQubits, real, imag } = state;
@@ -239,7 +248,7 @@ export default function AmplitudeView({ state }: { state: QuantumState }) {
   const active = Math.min(picked, count - 1);
   // right after a resize the settled state still has the old width.
   const described = settled.state.numQubits === numQubits ? settled.state : null;
-  const announcement = useMemo(() => settled.changed ? summarize(settled.state) : '', [settled]);
+  const announcement = useMemo(() => rested.changed ? summarize(rested.state) : '', [rested]);
 
   const pick = (index: number) => {
     setPicked(index);

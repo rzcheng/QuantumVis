@@ -3,7 +3,8 @@ import { blochLength } from '../../sim/bloch';
 
 // shorter vectors read 0.000 and are drawn as a centre marker.
 export const ZERO_LENGTH = 5e-4;
-const ENTANGLED_MARGIN = 1e-9;
+// the length falls with the square of the entangling angle, so this sits just above rounding: 128 gates lose under 1e-14.
+const ENTANGLED_MARGIN = 1e-12;
 
 // the circuit state is always pure, so a short single-qubit vector means entanglement.
 export function isEntangled(vector: BlochVector): boolean {
