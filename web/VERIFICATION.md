@@ -1,5 +1,66 @@
 # Verification records
 
+## browser playground, 2026-12-29
+
+Code revision: `a990570`, branch `claude/quantum-playground`, plus the documentation
+and `MANIFEST.in` changes committed with this record. The playground page is new;
+the recorded page gained only links to it. This branch is not merged or deployed.
+No NVIDIA run took place, and nothing here is a timing or performance result.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (TypeScript 5.9.3) | Passed |
+| `npm run test:unit` | 260 passed, 0 skipped |
+| `npm run test:e2e` | 232 passed, 0 skipped: 26 for the recorded page, 206 for the playground |
+| `npm run test:crosscheck`, default seed `20261229` | 5 passed, 0 skipped |
+| `npm run test:crosscheck`, seed `docs-1` | 5 passed, 0 skipped |
+| `npm run build` (Vite 8.3.0) | Passed; wrote `index.html` and `playground/index.html` |
+| Full Python suite | 853 passed, 1005 skipped, 0 failed |
+| Ruff 0.15.7 lint / format | Passed; 45 files already formatted |
+
+Environment: Ubuntu 24.04.5 x86-64, Node 22.24.0 (CI uses Node 24), Playwright
+1.63.0, Chromium 159.0.8154.112, React/React DOM 19.3.0, Python 3.13.18, NumPy
+2.3.5. The 1005 Python skips are 673 NVIDIA device cases, 147 Triton interpreter
+cases, and 185 Qiskit comparisons; PyTorch, Triton, and Qiskit were not installed.
+
+### browser simulator against the CPU backend
+
+The amplitude tolerance is `1e-12` absolute, with `rtol=0` and no global-phase
+alignment. The saved reference comparison takes the real and imaginary parts
+separately; the live comparison uses the magnitude of the complex difference.
+
+| Comparison | States | Largest amplitude deviation |
+| --- | --- | --- |
+| Saved reference, one gate on a random state | 400 | 1.11e-16 |
+| Saved reference, recorded circuit steps | 253 | 9.99e-16 |
+| Live, Node, seed `20261229` | 2579 | 5.667e-16 |
+| Live, Chromium, seed `20261229` | 2579 | 7.022e-16 |
+| Live, Node, seed `docs-1` | 2579 | 8.006e-16 |
+| Live, Chromium, seed `docs-1` | 2579 | 5.667e-16 |
+
+For each seed, the numbers shown on the built page also matched the CPU backend
+at 608 steps of 39 circuits. That comparison is limited to the displayed
+precision: 6 decimals for amplitudes and probabilities, 4 for phases in units of
+pi, and 3 for Bloch components. Rerunning the reference exporter gave a file
+byte-identical to `tests/fixtures/cpu-reference.json`.
+
+### limits of this record
+
+- The CPU comparisons cover whole gates only. Fractional frames between steps
+  have no CPU reference; unit tests check their mathematical properties.
+- The live check still treats a qubit as entangled below a Bloch length of
+  `1 - 1e-9`, while the page uses `1 - 1e-12`. It would reject a correct label
+  between the two. No circuit in these runs falls there.
+- Only Chromium was tested. Firefox, Safari, physical mobile devices, and screen
+  readers were not. Hosted CI results are not part of this record.
+
+The historical benchmark is unchanged. `benchmarks/results/cpu-m4-pro-2026-09-14.json`
+and `public/data/cpu-baseline.json` both still have SHA-256:
+
+```text
+a0fa85352314d91e9b5f7647ca9798ecaf3b30854050be7e1b7ac13f851d07a5
+```
+
 ## publication review, 2026-10-17
 
 The release integrates web head `8b0820e` with `main` at `6efa07f`, including

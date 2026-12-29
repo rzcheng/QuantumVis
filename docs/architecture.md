@@ -116,6 +116,8 @@ optimal before it is measured.
 
 The CPU benchmark now consumes the existing public API and saves metadata plus raw
 trial data as JSON. GPU timings remain deferred until correctness passes. The
-static website consumes exported CPU artifacts without calling Python. There is no backend server,
+static website consumes exported CPU artifacts without calling Python. Its playground page
+runs a separate TypeScript simulator in the browser, checked against the CPU backend by tests;
+it is not a third backend for `Circuit`. There is no backend server,
 database, authentication system, cloud infrastructure, or browser GPU runtime in
 this first milestone.

@@ -1,5 +1,38 @@
 # Validation records
 
+## Browser playground, 2026-12-29
+
+Code revision: `a990570`, branch `claude/quantum-playground`, plus the documentation
+and `MANIFEST.in` changes committed with this record. The branch adds a browser
+simulator to the website, with tests against the CPU backend. Files under `src/`,
+`benchmarks/`, `validation/`, and `web/public/data/` are identical to `main`.
+
+| Evidence level | Observed result |
+| --- | --- |
+| Full Python suite | 853 passed, 1005 skipped, zero failures |
+| Same suite from the extracted source archive | 853 passed, 1005 skipped, zero failures |
+| Browser simulator against the CPU backend | Passed at `atol=1e-12, rtol=0`; largest amplitude deviation 9.99e-16 |
+| Triton interpreter | Not executed; 147 cases skipped |
+| Qiskit comparison | Not executed; 185 cases skipped, Qiskit not installed |
+| Real NVIDIA device validation | Not executed; 673 cases skipped |
+| GPU timing | Not executed |
+
+Environment: Ubuntu 24.04.5 x86-64, Python 3.13.18, NumPy 2.3.5, Ruff 0.15.7.
+Ruff lint/format passed with 45 files formatted. The source archive and wheel
+built with `python -m build --no-isolation`.
+
+The source archive previously omitted the JSON files that two test modules read.
+Before the `MANIFEST.in` change, its suite gave 846 passed, 1005 skipped, 3 failed,
+and 4 errors. The archive now includes those files; the wheel does not. No test was
+changed, and a missing fixture in a checkout still fails.
+
+The browser result covers whole gates only, and is evidence about the TypeScript
+simulator, not the GPU backend. The [web verification record](../web/VERIFICATION.md)
+has the browser counts, seeds, versions, and limits. The site was tested in Chromium
+only and has not been deployed from this branch. No benchmark ran; the saved CPU
+baseline `benchmarks/results/cpu-m4-pro-2026-09-14.json` is unchanged, SHA-256
+`a0fa85352314d91e9b5f7647ca9798ecaf3b30854050be7e1b7ac13f851d07a5`.
+
 ## Public compile-only probe, 2026-10-18
 
 Dispatched the existing `triton-validation.yml` workflow on `main` at

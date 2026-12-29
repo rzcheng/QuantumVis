@@ -29,6 +29,12 @@ The [static web demo](https://rzcheng.github.io/QuantumVis/) replays exported CP
 circuits, illustrates amplitude-pair indexing, and displays the unchanged recorded
 CPU baseline. See [web setup and verification](web/README.md) for local use.
 
+The site also has a [quantum playground](web/README.md#playground) at `/playground/`:
+build circuits of up to 6 qubits, step through them, and follow the amplitudes,
+phases, and Bloch vectors. It runs its own small complex128 simulator in the
+browser. Automated tests compare that simulator with the CPU backend after each
+whole gate; it is not a benchmark and uses no GPU.
+
 The project and Python package are now QuantumVis (`quantumvis`). After updating
 an existing checkout, run `python -m pip uninstall quantaforge`, then reinstall
 with `python -m pip install -e .`. Update imports to `quantumvis`; historical
