@@ -11,6 +11,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:unit": "playwright test -c playwright.unit.config.ts",
     "test:e2e": "playwright test",
+    "test:crosscheck": "playwright test -c playwright.crosscheck.config.ts",
     "test": "npm run test:unit && npm run test:e2e --"
   },
   "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" },

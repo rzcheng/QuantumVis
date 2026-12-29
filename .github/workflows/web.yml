@@ -30,3 +30,37 @@ jobs:
           name: web-test-results
           path: web/test-results/
           if-no-files-found: ignore
+
+  # rebuilds the browser simulator's circuits in python and compares every step.
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --no-build-isolation -e .
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:crosscheck
+        working-directory: web
+        env:
+          QUANTUMVIS_PYTHON: python
+          # new random circuits per run; a rerun keeps the id, and the log prints it.
+          QUANTUMVIS_CROSSCHECK_SEED: ${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: crosscheck-results
+          path: web/test-results/
+          if-no-files-found: ignore
