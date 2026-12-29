@@ -1,4 +1,5 @@
 // pure board layout, hit-testing, and drop resolution; lengths are css pixels.
+import { formatAngle } from '../../model/circuit';
 import type { GateOp } from '../../types';
 
 export const COLUMN = 52;
@@ -107,6 +108,24 @@ export function partAt(op: GateOp, y: number): GatePart {
   const { top, rows } = gateSpan(op);
   const qubit = top + clamp(Math.floor(y / ROW), 0, rows - 1);
   return Math.abs(qubit - op.control) < Math.abs(qubit - op.target) ? 'control' : 'target';
+}
+
+// an angle in at most five characters, not counting the sign of a decimal.
+export function tileAngle(angle: number): string {
+  const text = formatAngle(angle);
+  // numbers switch to their own long exponent, such as 1e+21
+  const fits = (label: string) => label.length <= 5 && !label.includes('+');
+  if (fits(text)) return text;
+  const size = Math.abs(angle);
+  let short = size.toFixed(size < 10 ? 2 : size < 100 ? 1 : 0);
+  for (const digits of [1, 0]) {
+    if (!fits(short)) short = size.toExponential(digits).replace('.0e', 'e').replace('+', '');
+  }
+  return angle < 0 ? `−${short}` : short;
+}
+
+export function sameDrop(a: Drop | null, b: Drop | null): boolean {
+  return a === b || (a !== null && b !== null && a.column === b.column && a.qubit === b.qubit);
 }
 
 export function cursorPosition(

@@ -1,13 +1,12 @@
-import { formatAngle } from '../../model/circuit';
 import type { GateOp } from '../../types';
-import { COLUMN, ROW, gateSpan } from './geometry';
+import { COLUMN, ROW, gateSpan, tileAngle } from './geometry';
 
 const TILE = 40;
 
-function shortAngle(angle: number): string {
-  const text = formatAngle(angle);
-  if (text.length <= 5) return text;
-  return angle.toFixed(Math.abs(angle) < 10 ? 2 : Math.abs(angle) < 100 ? 1 : 0).replace('-', '−');
+function AngleLabel({ angle, x, y }: { angle: number; x: number; y: number }) {
+  const text = tileAngle(angle);
+  // a sixth character, only ever a minus sign, needs a smaller size to stay inside the tile
+  return <text className={`cb-angle${text.length > 5 ? ' cb-angle-long' : ''}`} x={x} y={y} textAnchor="middle">{text}</text>;
 }
 
 function Tile({ op, y }: { op: GateOp; y: number }) {
@@ -23,7 +22,7 @@ function Tile({ op, y }: { op: GateOp; y: number }) {
       ? <text className="cb-name" x={x} y={y + 5.5} textAnchor="middle">{name}</text>
       : <>
         <text className="cb-name cb-name-small" x={x} y={y - 1.5} textAnchor="middle">{name}</text>
-        <text className="cb-angle" x={x} y={y + 12.5} textAnchor="middle">{shortAngle(op.angle)}</text>
+        <AngleLabel angle={op.angle} x={x} y={y + 12.5} />
       </>}
   </>;
 }

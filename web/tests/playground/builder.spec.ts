@@ -518,3 +518,275 @@ test.describe('touch at 390px', () => {
     await expectState(page, { 11: 1 });
   });
 });
+
+test.describe('edits that arrive during a gesture', () => {
+  const crash = (page: Page) => page.getByText('The playground stopped working');
+
+  test('undo during a drag onto a wire it removes drops the drag', async ({ page }) => {
+    await open(page, '1.2.H0_CX0-1');
+    await page.getByRole('button', { name: 'Add a qubit' }).click();
+    await lift(page, chip(page, 'H'));
+    const wire = await cell(page, 2, 2);
+    await page.mouse.move(wire.x, wire.y, { steps: 6 });
+    await expect(page.locator('.cb-placeholder')).toHaveAttribute('data-qubit', '2');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(crash(page)).toHaveCount(0);
+    await expect(ghost(page)).toHaveCount(0);
+    await expect(announcement(page)).toHaveText('Drag canceled.');
+    await page.mouse.up();
+    await expectGates(page, ['H on q0', 'CX q0 → q1']);
+    await expectState(page, { '00': R, 11: R });
+  });
+
+  test('undo while dragging the gate it removes drops the drag', async ({ page }) => {
+    await open(page, '1.2.H0');
+    await dragTo(page, chip(page, 'X'), 1, 0);
+    await lift(page, gate(page, 1));
+    const wire = await cell(page, 0, 1);
+    await page.mouse.move(wire.x, wire.y, { steps: 6 });
+    await expect(ghost(page)).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(ghost(page)).toHaveCount(0);
+    await page.mouse.up();
+    await expectGates(page, ['H on q0']);
+    await expectState(page, { '00': R, '01': R });
+  });
+
+  test('undo of the wire or column under a placement keeps placement usable', async ({ page }) => {
+    await open(page, '1.2.H0_CX0-1');
+    await page.getByRole('button', { name: 'Add a qubit' }).click();
+    await chip(page, 'H').press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('button', { name: 'Place H on q2 as step 3' })).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByRole('button', { name: 'Place H on q1 as step 3' })).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await dragTo(page, chip(page, 'X'), 2, 1);
+    await chip(page, 'H').press('Enter');
+    await expect(page.getByRole('button', { name: 'Place H on q1 as step 4' })).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByRole('button', { name: 'Place H on q1 as step 3' })).toBeFocused();
+    await expect(page.locator('.cb-placeholder')).toHaveAttribute('data-column', '2');
+    await expect(page.locator('.cb-slot[tabindex="0"]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Remove a qubit' }).click();
+    await expect(page.locator('.cb-slot[tabindex="0"]')).toHaveCount(1);
+  });
+
+  test('undo of a focused gate leaves keyboard focus on the board', async ({ page }) => {
+    await open(page, '1.2.X0');
+    await dragTo(page, chip(page, 'H'), 1, 0);
+    await expect(gate(page, 1)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(gate(page, 0)).toBeFocused();
+  });
+
+  test('removing the second qubit puts an armed CX away for good', async ({ page }) => {
+    await open(page, '1.2.X0');
+    await chip(page, 'CX').click();
+    await page.getByRole('button', { name: 'Remove a qubit' }).click();
+    await expect(announcement(page)).toHaveText('Placement canceled.');
+    await gate(page, 0).click();
+    await expect(gate(page, 0)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(gate(page, 0)).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Add a qubit' }).click();
+    await expect(chip(page, 'CX')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.cb-slot')).toHaveCount(0);
+  });
+
+  test('a press that commits a typed angle still drags', async ({ page }) => {
+    await open(page, '1.1.RX0~1');
+    await gate(page, 0).click();
+    await page.getByRole('textbox', { name: 'Angle θ' }).fill('pi/3');
+    await dragTo(page, chip(page, 'H'), 1, 0);
+    await expectGates(page, ['RX(π/3) on q0', 'H on q0']);
+    // the same holds for the gate whose angle was typed.
+    await gate(page, 0).click();
+    await page.getByRole('textbox', { name: 'Angle θ' }).fill('pi/4');
+    await dragTo(page, gate(page, 0), 1, 0);
+    await expectGates(page, ['H on q0', 'RX(π/4) on q0']);
+  });
+
+  test('Escape also discards the click that follows when the button is released', async ({ page }) => {
+    await open(page, '1.2.X0');
+    for (const source of [chip(page, 'H'), gate(page, 0)]) {
+      await source.hover({ position: { x: 10, y: 10 } });
+      const box = (await source.boundingBox())!;
+      await page.mouse.down();
+      await page.mouse.move(box.x + 30, box.y + 30, { steps: 5 });
+      await expect(ghost(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(announcement(page)).toHaveText('Drag canceled. The circuit is unchanged.');
+      // long enough for any deferred cleanup to run before the release.
+      await page.waitForTimeout(50);
+      await page.mouse.up();
+      await expect(source).toHaveAttribute('aria-pressed', 'false');
+      // only that one click is lost.
+      await source.click();
+      await expect(source).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+    }
+  });
+});
+
+test.describe('the preview matches the drop', () => {
+  test('when the page scrolls under a pointer that is not moving', async ({ page }) => {
+    await open(page, '1.6.H0');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await lift(page, chip(page, 'H'));
+    const wire = await cell(page, 1, 4);
+    await page.mouse.move(wire.x, wire.y, { steps: 6 });
+    const placeholder = page.locator('.cb-placeholder');
+    await expect(placeholder).toHaveAttribute('data-qubit', '4');
+    await page.evaluate(distance => window.scrollBy({ top: distance, behavior: 'instant' }), CELL);
+    await expect(placeholder).toHaveAttribute('data-qubit', '5');
+    await page.mouse.up();
+    await expect(announcement(page)).toHaveText('H on q5 added as step 2.');
+  });
+
+  test('when playback runs on, which must not scroll the board under the pointer', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, `1.2.${Array(60).fill('X0').join('_')}`, 12);
+    const board = page.locator('.cb-scroll');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await lift(page, chip(page, 'H'));
+    const wire = await cell(page, 4, 1);
+    await page.mouse.move(wire.x, wire.y, { steps: 6 });
+    await expect(page.locator('.cb-placeholder')).toHaveAttribute('data-column', '4');
+    await expect.poll(async () => Number(await slider(page).inputValue()), { timeout: 10_000 }).toBeGreaterThanOrEqual(17);
+    expect(await board.evaluate(node => node.scrollLeft)).toBe(0);
+    await page.mouse.up();
+    await expect(announcement(page)).toHaveText('H on q1 added as step 5.');
+  });
+});
+
+test.describe('keyboard focus', () => {
+  test('every way out of placement returns to the gate and says so', async ({ page }) => {
+    await open(page, '1.2.X0');
+    const ways = [
+      () => page.keyboard.press('Escape'),
+      () => page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter'),
+      () => chip(page, 'H').press('Enter'),
+    ];
+    for (const putBack of ways) {
+      await chip(page, 'H').press('Enter');
+      await expect(page.getByRole('button', { name: 'Place H on q0 as step 2' })).toBeFocused();
+      await expect(announcement(page)).toContainText('H ready to place.');
+      await putBack();
+      await expect(chip(page, 'H')).toBeFocused();
+      await expect(announcement(page)).toHaveText('Placement canceled.');
+    }
+  });
+
+  test('moving past an identical gate keeps going', async ({ page }) => {
+    await open(page, '1.1.H0_H0_X0');
+    await gate(page, 0).focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(gate(page, 1)).toBeFocused();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(gate(page, 2)).toBeFocused();
+    await expectGates(page, ['H on q0', 'X on q0', 'H on q0']);
+  });
+
+  test('swapping identical gates does not pull focus back later', async ({ page }) => {
+    await open(page, '1.1.H0_H0_RX0~1');
+    await gate(page, 0).focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await gate(page, 2).click();
+    const angle = page.getByRole('slider', { name: 'Angle slider' });
+    await angle.press('ArrowRight');
+    await expect(gate(page, 2)).not.toHaveAccessibleName('Step 3: RX(1.0000) on q0');
+    await expect(angle).toBeFocused();
+  });
+
+  test('a moved or edited gate keeps its element, and a reorder slides both gates', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '1.2.H0_X0_RY0~1');
+    await page.locator('[data-gate-index]').evaluateAll(gates => gates.forEach((node, index) => node.setAttribute('data-mark', String(index))));
+    const marks = () => page.locator('[data-gate-index]').evaluateAll(gates => gates.map(node => node.getAttribute('data-mark')));
+    await gate(page, 0).focus();
+    const sliding = await gate(page, 0).evaluate(async node => {
+      node.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }));
+      await new Promise(requestAnimationFrame);
+      return [...document.querySelectorAll('[data-gate-index]')].map(item => item.getAnimations().length > 0);
+    });
+    expect(await marks()).toEqual(['1', '0', '2']);
+    expect(sliding).toEqual([true, true, false]);
+    await expect(gate(page, 1)).toBeFocused();
+    await gate(page, 2).click();
+    await page.getByRole('slider', { name: 'Angle slider' }).press('ArrowRight');
+    await expect(gate(page, 2)).not.toHaveAccessibleName('Step 3: RY(1.0000) on q0');
+    expect(await marks()).toEqual(['1', '0', '2']);
+  });
+
+  test('the gate shortcuts are written out while a gate has keyboard focus', async ({ page }) => {
+    await open(page, '1.2.X0');
+    const hint = page.locator('.cb-hint');
+    const keys = 'Shift+arrow keys move this gate. Enter selects it. Delete removes it.';
+    await expect(hint).not.toContainText(keys);
+    await page.getByRole('button', { name: 'Go to step 0: initial state' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(gate(page, 0)).toBeFocused();
+    await expect(hint).toHaveText(keys);
+    await page.keyboard.press('Tab');
+    await expect(hint).not.toContainText(keys);
+  });
+});
+
+test.describe('drawing', () => {
+  test('angle labels stay inside their tile at any size', async ({ page }) => {
+    await open(page, '1.1.RX0~1e308_RY0~-1e308_RZ0~123456789012345680000_RX0~1000000_RX0~-12345_RX0~-402.5_RX0~2.5');
+    const widths = await page.locator('.cb-gate').evaluateAll(gates => gates.map(node => {
+      const tile = node.querySelector('.cb-tile')!.getBoundingClientRect();
+      const label = node.querySelector('.cb-angle')!.getBoundingClientRect();
+      return Math.min(label.left - tile.left, tile.right - label.right);
+    }));
+    expect(widths).toHaveLength(7);
+    for (const inset of widths) expect(inset).toBeGreaterThanOrEqual(1);
+  });
+
+  test('forced colors keep the wires and single out the current step', async ({ page }) => {
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      await open(page, '1.2.H0_CX0-1_T1', 1);
+      const color = (selector: string, property: string) =>
+        page.locator(selector).first().evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property);
+      const canvas = await color('.cb-scroll', 'background-color');
+      expect(await color('.cb-wire', 'background-color')).not.toBe(canvas);
+      expect(await color('[data-step="3"] span', 'border-top-color')).toBe(canvas);
+      expect(await color('[data-step="1"] span', 'border-top-color')).not.toBe(canvas);
+      await chip(page, 'H').click();
+      expect(await page.locator('.cb-slot').first().evaluate(node => getComputedStyle(node, '::after').backgroundColor)).not.toBe(canvas);
+    }
+  });
+
+  test('Cancel looks like the other enabled buttons', async ({ page }) => {
+    await open(page, '1.2.X0');
+    await chip(page, 'H').click();
+    const look = (name: string) => page.getByRole('button', { name, exact: true })
+      .evaluate(node => { const { color, fontSize } = getComputedStyle(node); return { color, fontSize }; });
+    expect(await look('Cancel')).toEqual(await look('Clear'));
+  });
+
+  test('playback reads no board layout while the cursor is well inside the view', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '1.2.H0_X0_Y0', 0);
+    await page.evaluate(() => {
+      const counts = window as unknown as { reads: number };
+      counts.reads = 0;
+      for (const name of ['scrollLeft', 'clientWidth'] as const) {
+        const original = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
+        Object.defineProperty(Element.prototype, name, {
+          ...original,
+          get(this: Element) { if (this.classList.contains('cb-scroll')) counts.reads++; return original.get!.call(this) as number; },
+        });
+      }
+    });
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(slider(page)).toHaveValue('3');
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { reads: number }).reads)).toBe(0);
+  });
+});

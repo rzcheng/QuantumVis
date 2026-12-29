@@ -19,7 +19,7 @@
 .cb-hint { display: flex; align-items: center; gap: 12px; margin: 4px 0; min-height: 40px; font-size: 13px; color: var(--muted); }
 .cb-hint p { margin: 0; line-height: 1.4; }
 .cb-armed .cb-hint p { color: var(--cb-ink); }
-.cb-cancel { padding: 0 12px; }
+.cb-cancel { flex: none; font-size: 14px; color: var(--cb-ink); }
 .cb-touch-hint { display: none; }
 
 .cb-scroll {
@@ -50,6 +50,7 @@
 .cb-symbol .cb-name { font-size: 16px; font-weight: 600; }
 .cb-symbol .cb-name-small { font-size: 13px; }
 .cb-symbol .cb-angle { font-size: 11px; }
+.cb-symbol .cb-angle-long { font-size: 9.5px; }
 
 .cb-gate, .cb-gate:hover:not(:disabled) { background: none; border: 0; }
 .cb-gate {
@@ -93,7 +94,8 @@
 .cb-slots { position: absolute; inset: 0; z-index: 1; }
 .cb-slot, .cb-slot:hover:not(:disabled) { background: none; border: 0; }
 .cb-slot { position: absolute; min-height: 0; padding: 0; border-radius: 4px; cursor: copy; touch-action: manipulation; }
-.cb-slot::after { content: ""; position: absolute; left: calc(var(--cb-column) / 2 - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--blue); }
+/* the ring breaks the wire, so a position also shows on the part already played */
+.cb-slot::after { content: ""; position: absolute; left: calc(var(--cb-column) / 2 - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px #171b1e; }
 .cb-slot:hover::after, .cb-slot:focus::after { content: none; }
 .cb-slot:focus-visible { outline-offset: -2px; }
 .cb-slot:focus-visible { width: var(--cb-column); }
@@ -128,6 +130,11 @@
   .cb-hint { min-height: 52px; }
 }
 @media (forced-colors: active) {
-  .cb-playhead, .cb-wire-done { background: CanvasText; }
+  .cb-playhead, .cb-wire, .cb-wire-done, .cb-slot::after { background: CanvasText; }
+  /* only the current step keeps its box; a transparent border would be drawn on every one */
+  .cb-step span { border-color: Canvas; }
+  .cb-step[aria-current] span { border-color: CanvasText; }
+  .cb-gate line.cb-stroke, .cb-landing line.cb-stroke { stroke: CanvasText; }
+  .cb-gate .cb-dot, .cb-landing .cb-dot { fill: CanvasText; }
   .cb-selected, .cb-chip[aria-pressed="true"] { outline: 2px solid Highlight; }
 }

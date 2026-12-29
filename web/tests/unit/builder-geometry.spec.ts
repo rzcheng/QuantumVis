@@ -1,8 +1,9 @@
+import { keyGates } from '../../src/playground/components/builder/gateKeys';
 import { expect, test } from '@playwright/test';
 import {
   COLUMN, FIELD_PAD, LABEL_WIDTH, MARKER_HEIGHT, ROW,
   appliedShare, columnLeft, cursorPosition, edgeScroll, fieldWidth, followCursor, gapForMove,
-  gateSpan, partAt, previewColumn, relocateGate, resolveDrop, rowCenter,
+  gateSpan, partAt, previewColumn, relocateGate, resolveDrop, rowCenter, tileAngle,
 } from '../../src/playground/components/builder/geometry';
 import type { BoardFrame } from '../../src/playground/components/builder/geometry';
 import { createGate, insertGate, moveGate, validateGate } from '../../src/playground/model/circuit';
@@ -161,4 +162,37 @@ test('following the cursor scrolls only as far as needed', () => {
     }
   }
   expect(fieldWidth(128)).toBeGreaterThan(columnLeft(128));
+});
+
+test('tile angles stay within five characters and a sign', () => {
+  const cases: readonly (readonly [number, string])[] = [
+    [0, '0'], [Math.PI / 2, 'π/2'], [(-3 * Math.PI) / 4, '−3π/4'], [1, '1.00'], [-2.5, '−2.50'], [99.96, '100.0'],
+    [1000, '1000'], [-12345, '−12345'], [99999.7, '1e5'], [1e6, '1e6'], [123456, '1.2e5'], [1e15, '1e15'],
+    [123456789012345680000, '1e20'], [1e21, '1e21'], [1.7e100, '2e100'], [Number.MAX_VALUE, '2e308'], [-1e308, '−1e308'],
+  ];
+  for (const [angle, text] of cases) expect(tileAngle(angle)).toBe(text);
+  for (let power = -320; power <= 307; power++) {
+    for (const lead of [1, 3.7, 9.96]) {
+      const size = tileAngle(lead * 10 ** power);
+      expect(size.length).toBeLessThanOrEqual(5);
+      expect(tileAngle(-lead * 10 ** power).length).toBeLessThanOrEqual(6);
+    }
+  }
+});
+
+test('gate keys follow a gate through moves, edits, undo and removal', () => {
+  const gate = (name: 'H' | 'X' | 'Y') => createGate(name, 0, 2);
+  const [h, x, y] = [gate('H'), gate('X'), gate('Y')];
+  const start = keyGates([h, x, y], null);
+  expect(start.keys).toEqual([0, 1, 2]);
+  // moveGate and replaceGate rebuild the edited gate.
+  const moved = keyGates([x, gate('H'), y], start);
+  expect(moved.keys).toEqual([1, 0, 2]);
+  expect(keyGates([h, x, y], moved).keys).toEqual([0, 1, 2]);
+  expect(keyGates([h, { ...x, target: 1 }, y], start).keys).toEqual([0, 1, 2]);
+  expect(keyGates([h, y], start).keys).toEqual([0, 2]);
+  expect(keyGates([h, gate('X'), x, y], start).keys).toEqual([0, 3, 1, 2]);
+  // another circuit starts over.
+  expect(keyGates([gate('H'), gate('X'), gate('Y')], start).keys).toEqual([3, 4, 5]);
+  expect(keyGates([x, y, h], keyGates([h, h], null)).keys).toEqual([2, 3, 0]);
 });

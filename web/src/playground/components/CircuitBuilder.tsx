@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { createGate, gateLabel, isControlled } from '../model/circuit';
 import type { Transition } from '../playback/frames';
@@ -12,13 +12,14 @@ import { PlacementSlots } from './builder/PlacementSlots';
 import { Playhead } from './builder/Playhead';
 import { StepMarkers } from './builder/StepMarkers';
 import { GATE_INFO } from './builder/gateInfo';
+import { keyGates } from './builder/gateKeys';
 import {
   COLUMN, LABEL_WIDTH, MARKER_HEIGHT, ROW, appliedShare, columnLeft, cursorPosition, fieldWidth,
   followCursor, gapForMove, gateSpan, partAt, previewColumn, relocateGate, rowCenter,
 } from './builder/geometry';
 import type { Drop } from './builder/geometry';
 import { useGateDrag } from './builder/useGateDrag';
-import type { DragSource } from './builder/useGateDrag';
+import type { CancelReason, DragSource } from './builder/useGateDrag';
 import './circuit-builder.css';
 
 export interface CircuitBuilderProps {
@@ -39,21 +40,6 @@ interface FocusRequest {
   readonly scroll: boolean;
 }
 
-// identity follows a gate through reorders. the same object can appear twice, so repeats are numbered.
-const gateIds = new WeakMap<GateOp, number>();
-let nextGateId = 0;
-
-function gateKeys(operations: readonly GateOp[]): readonly string[] {
-  const seen = new Map<number, number>();
-  return operations.map(op => {
-    let id = gateIds.get(op);
-    if (id === undefined) { id = nextGateId++; gateIds.set(op, id); }
-    const repeat = seen.get(id) ?? 0;
-    seen.set(id, repeat + 1);
-    return `${id}.${repeat}`;
-  });
-}
-
 function movedGate(circuit: Circuit, source: DragSource, qubit: number): GateOp {
   return source.kind === 'palette'
     ? createGate(source.name, qubit, circuit.numQubits)
@@ -67,12 +53,18 @@ export default function CircuitBuilder({
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const focusRequest = useRef<FocusRequest | null>(null);
+  // the element inside the builder that has focus, kept if an edit removes it from the page
+  const focusedElement = useRef<HTMLElement | null>(null);
+  const lastArmed = useRef<GateName>('X');
   const lastQubit = useRef(0);
   const [armed, setArmed] = useState<GateName | null>(null);
   const [slot, setSlot] = useState<Drop | null>(null);
   const [described, setDescribed] = useState<GateName | null>(null);
   const [focused, setFocused] = useState(0);
+  const [showKeys, setShowKeys] = useState(false);
+  // a new object each time, so asking always renders and never waits for a later edit
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [keyed, setKeyed] = useState(() => keyGates(operations, null));
   const [announcement, setAnnouncement] = useState('');
 
   const full = operations.length >= MAX_OPERATIONS;
@@ -81,18 +73,30 @@ export default function CircuitBuilder({
     if (isControlled(name) && numQubits < 2) return `${name} needs a second qubit. Add one to use it.`;
     return null;
   }, [full, numQubits]);
-  // an edit elsewhere can rule out a gate that was already armed
   const placing = armed !== null && blocked(armed) === null ? armed : null;
+  // an edit elsewhere can rule out a gate that was already armed
+  if (armed !== placing) {
+    setArmed(null);
+    setSlot(null);
+    setAnnouncement('Placement canceled.');
+  }
+  const gates = keyed.operations === operations ? keyed : keyGates(operations, keyed);
+  if (gates !== keyed) setKeyed(gates);
 
   const disarm = useCallback(() => { setArmed(null); setSlot(null); }, []);
   const focusInside = (selector: string, options?: FocusOptions) => {
     rootRef.current?.querySelector<HTMLElement>(selector)?.focus(options);
   };
+  const putBack = useCallback((name: GateName) => {
+    focusInside(`[data-gate="${name}"]`);
+    disarm();
+    setAnnouncement('Placement canceled.');
+  }, [disarm]);
 
   const insertAt = useCallback((name: GateName, { column, qubit }: Drop, scroll: boolean) => {
     const op = createGate(name, qubit, numQubits);
     lastQubit.current = qubit;
-    focusRequest.current = { index: column, scroll };
+    setFocusRequest({ index: column, scroll });
     onInsert(column, op);
     onSelect(column);
     setAnnouncement(`${gateLabel(op)} added as step ${column + 1}.`);
@@ -103,14 +107,14 @@ export default function CircuitBuilder({
       setAnnouncement(`${gateLabel(op)} is still step ${from + 1}.`);
       return;
     }
-    focusRequest.current = { index: column, scroll };
+    setFocusRequest({ index: column, scroll });
     onMove(from, gapForMove(from, column), op);
     onSelect(column);
     setAnnouncement(`${gateLabel(op)} is now step ${column + 1}.`);
   }, [onMove, onSelect, operations]);
 
   const removeAt = useCallback((index: number) => {
-    focusRequest.current = { index: Math.min(index, operations.length - 2), scroll: true };
+    setFocusRequest({ index: Math.min(index, operations.length - 2), scroll: true });
     onRemove(index);
     setAnnouncement(`${gateLabel(operations[index])} removed.`);
   }, [onRemove, operations]);
@@ -118,7 +122,8 @@ export default function CircuitBuilder({
   const { drag, begin } = useGateDrag({
     rootRef, scrollRef, circuit,
     onLift: useCallback(() => { disarm(); setDescribed(null); }, [disarm]),
-    onCancel: useCallback(() => setAnnouncement('Drag canceled. The circuit is unchanged.'), []),
+    onCancel: useCallback((reason: CancelReason) =>
+      setAnnouncement(reason === 'edit' ? 'Drag canceled.' : 'Drag canceled. The circuit is unchanged.'), []),
     onDrop: (source, drop) => {
       if (source.kind === 'palette') {
         if (drop) insertAt(source.name, drop, false);
@@ -130,19 +135,44 @@ export default function CircuitBuilder({
 
   // keep keyboard focus on the gate that was just edited
   useLayoutEffect(() => {
-    const request = focusRequest.current;
-    focusRequest.current = null;
-    if (request === null) return;
-    if (operations.length === 0) focusInside('.cb-chip', { preventScroll: true });
-    else focusInside(`[data-gate-index="${request.index}"]`, { preventScroll: !request.scroll });
-  }, [operations]);
+    if (focusRequest === null) return;
+    const selector = focusRequest.index < 0 ? '.cb-chip' : `[data-gate-index="${focusRequest.index}"]`;
+    focusInside(selector, { preventScroll: focusRequest.index < 0 || !focusRequest.scroll });
+  }, [focusRequest]);
+  // an edit from elsewhere can remove the focused gate, position or step number
+  useLayoutEffect(() => {
+    const lost = focusedElement.current;
+    if (lost === null || lost.isConnected) return;
+    focusedElement.current = null;
+    if (document.activeElement !== document.body) return;
+    const kind = ['.cb-slot', '.cb-gate', '.cb-step'].find(selector => lost.matches(selector));
+    const next = kind && rootRef.current?.querySelector<HTMLElement>(`${kind}[tabindex="0"]`);
+    if (next) next.focus({ preventScroll: true });
+    else focusInside(`[data-gate="${lastArmed.current}"]`, { preventScroll: true });
+  });
 
   const cursor = cursorPosition(step, transition);
   const moving = transition !== null;
   const wasMoving = useRef(false);
-  useLayoutEffect(() => {
+  const view = useRef({ left: 0, width: 0 });
+  useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
+    const onScroll = () => { view.current.left = scroller.scrollLeft; };
+    const observer = new ResizeObserver(([entry]) => { view.current.width = entry.contentRect.width; });
+    observer.observe(scroller);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => { observer.disconnect(); scroller.removeEventListener('scroll', onScroll); };
+  }, []);
+  const holding = useRef(false);
+  useLayoutEffect(() => { holding.current = drag !== null; });
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    // the board stays put under a gate that is being dragged
+    if (!scroller || holding.current) return;
+    // reading layout here would force it on every frame of playback, so the last known view comes first
+    const { left: knownLeft, width } = view.current;
+    if (width > 0 && followCursor(cursor, knownLeft, width) === knownLeft) { wasMoving.current = moving; return; }
     const left = followCursor(cursor, scroller.scrollLeft, scroller.clientWidth);
     // playback already moves smoothly frame by frame; only a jump needs its own easing
     const jump = !moving && !wasMoving.current && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -154,13 +184,14 @@ export default function CircuitBuilder({
     begin(event, { kind: 'palette', name }, null);
   }, [begin]);
   const chooseFromPalette = useCallback((name: GateName, fromKeyboard: boolean) => {
-    if (armed === name) { disarm(); return; }
+    if (armed === name) { putBack(name); return; }
+    lastArmed.current = name;
     setArmed(name);
     setSlot(null);
     onSelect(null);
     setAnnouncement(`${name} ready to place. Choose a position on the circuit, or press Escape to stop.`);
     if (fromKeyboard) requestAnimationFrame(() => focusInside('.cb-slot[tabindex="0"]'));
-  }, [armed, disarm, onSelect]);
+  }, [armed, onSelect, putBack]);
 
   const pressGate = useCallback((event: PointerEvent<HTMLButtonElement>, index: number) => {
     const op = operations[index];
@@ -202,6 +233,11 @@ export default function CircuitBuilder({
     focusInside(`[data-gate-index="${Math.min(last, Math.max(0, next))}"]`);
   }, [moveTo, numQubits, operations, removeAt]);
 
+  const focusGate = useCallback((index: number | null, fromKeyboard: boolean) => {
+    if (index !== null) setFocused(index);
+    setShowKeys(fromKeyboard);
+  }, []);
+
   const placeInSlot = useCallback((target: Drop) => {
     if (placing === null) return;
     disarm();
@@ -212,9 +248,7 @@ export default function CircuitBuilder({
     if (event.key === 'Escape') {
       if (armed !== null) {
         event.stopPropagation();
-        focusInside(`[data-gate="${armed}"]`);
-        disarm();
-        setAnnouncement('Placement canceled.');
+        putBack(armed);
       } else if (selected !== null) onSelect(null);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected !== null && selected < operations.length) {
       event.preventDefault();
@@ -223,7 +257,8 @@ export default function CircuitBuilder({
   };
 
   const lifted = drag?.source.kind === 'board' ? drag.source.index : null;
-  const landing = drag ? drag.drop : slot;
+  // an edit can leave the previewed position outside the circuit
+  const landing = drag ? drag.drop : slot && slot.column <= operations.length && slot.qubit < numQubits ? slot : null;
   const landingGate = useMemo(() => {
     if (landing === null) return null;
     if (drag) return movedGate(circuit, drag.source, landing.qubit);
@@ -231,22 +266,23 @@ export default function CircuitBuilder({
   }, [circuit, drag, landing, numQubits, placing]);
   const opened = landingGate && landing ? landing.column : null;
   const heldQubit = landingGate && landing ? landing.qubit : null;
-  const keys = useMemo(() => gateKeys(operations), [operations]);
   const tabStop = Math.min(focused, operations.length - 1);
   const height = numQubits * ROW;
 
   const hint = placing !== null ? `Placing ${placing}. Choose a position on the circuit.`
     : described !== null && !drag ? blocked(described) ?? `${GATE_INFO[described].title}. ${GATE_INFO[described].effect}`
-      : full ? blocked('X')
-        : numQubits < 2 ? 'CX and CZ need a second qubit.' : null;
+      : showKeys && !drag ? 'Shift+arrow keys move this gate. Enter selects it. Delete removes it.'
+        : full ? blocked('X')
+          : numQubits < 2 ? 'CX and CZ need a second qubit.' : null;
 
   return <div ref={rootRef} className={`cb${drag ? ' cb-dragging' : ''}${placing ? ' cb-armed' : ''}`} role="group"
-    aria-label="Circuit builder" onKeyDown={onKeyDown}>
+    aria-label="Circuit builder" onKeyDown={onKeyDown}
+    onFocus={event => { focusedElement.current = event.target; }} onBlur={() => { focusedElement.current = null; }}>
     <GatePalette armed={placing} blocked={blocked} onPress={pressPalette} onChoose={chooseFromPalette} onDescribe={setDescribed} />
     <div className="cb-hint">
       <p>{hint ?? <>Drag a gate onto a wire, or select one and then choose a position.
         {operations.length > 0 && <span className="cb-touch-hint"> Hold a placed gate to move it.</span>}</>}</p>
-      {placing !== null && <button type="button" className="cb-cancel" onClick={disarm}>Cancel</button>}
+      {placing !== null && <button type="button" className="cb-cancel" onClick={() => putBack(placing)}>Cancel</button>}
     </div>
     <p id={`${id}-gate`} hidden>Enter selects. Shift with the arrow keys moves the gate. Delete removes it.</p>
     <div ref={scrollRef} className="cb-scroll" onClick={() => { if (selected !== null) onSelect(null); }}>
@@ -265,11 +301,12 @@ export default function CircuitBuilder({
           {landingGate && landing && <Placeholder op={landingGate} column={landing.column} numQubits={numQubits} />}
           <div role="group" aria-label={`Circuit on ${numQubits} ${numQubits === 1 ? 'qubit' : 'qubits'}`}
             inert={placing !== null}>
-            {operations.map((op, index) => <BoardGate key={keys[index]} op={op} index={index}
-              column={index === lifted ? index : previewColumn(index, lifted, opened)}
+            {operations.map((op, index) => <BoardGate key={gates.keys[index]} op={op} index={index}
+              // a lifted gate is hidden, and waits where it would land so that a drop does not slide it there
+              column={index === lifted ? opened ?? index : previewColumn(index, lifted, opened)}
               applied={appliedShare(index, cursor)} selected={selected === index} lifted={index === lifted}
               tabStop={index === tabStop} describedBy={`${id}-gate`}
-              onPress={pressGate} onChoose={chooseGate} onKey={gateKey} onFocus={setFocused} />)}
+              onPress={pressGate} onChoose={chooseGate} onKey={gateKey} onFocus={focusGate} />)}
           </div>
           {placing !== null && <PlacementSlots key={placing} name={placing} numQubits={numQubits} operations={operations.length}
             initialQubit={Math.min(lastQubit.current, numQubits - 1)} onPreview={setSlot} onPlace={placeInSlot} />}

@@ -22,7 +22,9 @@ function slotOf(target: EventTarget): Drop | null {
 export const PlacementSlots = memo(function PlacementSlots({
   name, numQubits, operations, initialQubit, onPreview, onPlace,
 }: PlacementSlotsProps) {
-  const [stop, setStop] = useState<Drop>({ column: operations, qubit: initialQubit });
+  const [last, setLast] = useState<Drop>({ column: operations, qubit: initialQubit });
+  // undo or a removed qubit can take the last position away
+  const stop = { column: Math.min(last.column, operations), qubit: Math.min(last.qubit, numQubits - 1) };
 
   const preview = (event: SyntheticEvent) => onPreview(slotOf(event.target));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -46,7 +48,7 @@ export const PlacementSlots = memo(function PlacementSlots({
 
   return <div className="cb-slots" role="group" aria-label={`Positions for ${name}. Use the arrow keys, then Enter.`}
     onKeyDown={onKeyDown} onPointerOver={preview} onPointerLeave={() => onPreview(null)}
-    onFocus={event => { const slot = slotOf(event.target); if (slot) setStop(slot); onPreview(slot); }}
+    onFocus={event => { const slot = slotOf(event.target); if (slot) setLast(slot); onPreview(slot); }}
     onBlur={() => onPreview(null)}
     onClick={event => { event.stopPropagation(); const slot = slotOf(event.target); if (slot) onPlace(slot); }}>
     {Array.from({ length: operations + 1 }, (_, column) => Array.from({ length: numQubits }, (_, qubit) =>
