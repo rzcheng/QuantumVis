@@ -2,26 +2,49 @@
 
 ## browser playground, 2026-12-29
 
-Code revision: `a990570`, branch `claude/quantum-playground`, plus the documentation
-and `MANIFEST.in` changes committed with this record. The playground page is new;
-the recorded page gained only links to it. This branch is not merged or deployed.
-No NVIDIA run took place, and nothing here is a timing or performance result.
+Code revision: `05231b4`, branch `claude/quantum-playground`; only the verification
+records changed after it. The playground page is new; the recorded page gained only
+links to it. This branch is not merged or deployed. No NVIDIA run took place, and
+nothing here is a timing or performance result.
+
+All commands ran as written, with the default configuration and no extra flags.
 
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` (TypeScript 5.9.3) | Passed |
-| `npm run test:unit` | 260 passed, 0 skipped |
-| `npm run test:e2e` | 232 passed, 0 skipped: 26 for the recorded page, 206 for the playground |
+| `npm run test:unit` | 261 passed, 0 skipped |
+| `npm run test:e2e` | 242 passed, 0 skipped: 26 for the recorded page, 216 for the playground |
 | `npm run test:crosscheck`, default seed `20261229` | 5 passed, 0 skipped |
 | `npm run test:crosscheck`, seed `docs-1` | 5 passed, 0 skipped |
 | `npm run build` (Vite 8.3.0) | Passed; wrote `index.html` and `playground/index.html` |
-| Full Python suite | 853 passed, 1005 skipped, 0 failed |
+| Full Python suite | 856 passed, 1005 skipped, 0 failed |
 | Ruff 0.15.7 lint / format | Passed; 45 files already formatted |
 
 Environment: Ubuntu 24.04.5 x86-64, Node 22.24.0 (CI uses Node 24), Playwright
 1.63.0, Chromium 159.0.8154.112, React/React DOM 19.3.0, Python 3.13.18, NumPy
 2.3.5. The 1005 Python skips are 673 NVIDIA device cases, 147 Triton interpreter
 cases, and 185 Qiskit comparisons; PyTorch, Triton, and Qiskit were not installed.
+
+### hosted web check failures on this branch
+
+The first version of this record, at `a990570`, listed `npm run test:e2e` as 232
+passed. That was true only with `--trace off`, which the record did not say. With
+the default configuration, which CI uses, one of the 232 tests failed.
+
+The hosted web check failed for that reason on five commits in a row, `7d5aab4` to
+`a239004` ([last failed run](https://github.com/rzcheng/QuantumVis/actions/runs/52452039599)).
+The test counts how often the page reads the circuit board's layout during playback
+and expects 0. It counted 9, because Playwright's trace snapshots read the scroll
+position of every element. The page itself made no such reads. `4b12456` moved the
+test to its own file with tracing off for that file only. It still expects 0, and
+now also checks that its counter registers a deliberate read.
+
+An earlier run, on `b561bb8`, failed for a different reason: Chromium returned
+"Unable to capture screenshot" in a 360px layout test for the recorded page. It did
+not recur in later runs, and its cause was not investigated.
+
+On `05231b4` the hosted web check passed with 261 unit, 242 browser, and 5 cross-check
+tests ([run](https://github.com/rzcheng/QuantumVis/actions/runs/52454819205)).
 
 ### browser simulator against the CPU backend
 
@@ -48,11 +71,10 @@ byte-identical to `tests/fixtures/cpu-reference.json`.
 
 - The CPU comparisons cover whole gates only. Fractional frames between steps
   have no CPU reference; unit tests check their mathematical properties.
-- The live check still treats a qubit as entangled below a Bloch length of
-  `1 - 1e-9`, while the page uses `1 - 1e-12`. It would reject a correct label
-  between the two. No circuit in these runs falls there.
+- For a qubit so weakly entangled that its Bloch length rounds to 1.000, the page
+  should show `>0.999`. The live check would also accept `1.000` there.
 - Only Chromium was tested. Firefox, Safari, physical mobile devices, and screen
-  readers were not. Hosted CI results are not part of this record.
+  readers were not.
 
 The historical benchmark is unchanged. `benchmarks/results/cpu-m4-pro-2026-09-14.json`
 and `public/data/cpu-baseline.json` both still have SHA-256:

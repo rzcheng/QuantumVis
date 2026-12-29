@@ -2,15 +2,15 @@
 
 ## Browser playground, 2026-12-29
 
-Code revision: `a990570`, branch `claude/quantum-playground`, plus the documentation
-and `MANIFEST.in` changes committed with this record. The branch adds a browser
-simulator to the website, with tests against the CPU backend. Files under `src/`,
-`benchmarks/`, `validation/`, and `web/public/data/` are identical to `main`.
+Code revision: `05231b4`, branch `claude/quantum-playground`; only the verification
+records changed after it. The branch adds a browser simulator to the website, with
+tests against the CPU backend. Files under `src/`, `benchmarks/`, `validation/`, and
+`web/public/data/` are identical to `main`.
 
 | Evidence level | Observed result |
 | --- | --- |
-| Full Python suite | 853 passed, 1005 skipped, zero failures |
-| Same suite from the extracted source archive | 853 passed, 1005 skipped, zero failures |
+| Full Python suite | 856 passed, 1005 skipped, zero failures |
+| Same suite from the extracted source archive | 856 passed, 1005 skipped, zero failures |
 | Browser simulator against the CPU backend | Passed at `atol=1e-12, rtol=0`; largest amplitude deviation 9.99e-16 |
 | Triton interpreter | Not executed; 147 cases skipped |
 | Qiskit comparison | Not executed; 185 cases skipped, Qiskit not installed |
@@ -22,9 +22,13 @@ Ruff lint/format passed with 45 files formatted. The source archive and wheel
 built with `python -m build --no-isolation`.
 
 The source archive previously omitted the JSON files that two test modules read.
-Before the `MANIFEST.in` change, its suite gave 846 passed, 1005 skipped, 3 failed,
-and 4 errors. The archive now includes those files; the wheel does not. No test was
-changed, and a missing fixture in a checkout still fails.
+Before `2dec7cb` changed `MANIFEST.in`, its suite gave 846 passed, 1005 skipped,
+3 failed, and 4 errors. The archive now includes those files; the wheel does not. No
+test was changed for this, and a missing fixture in a checkout still fails.
+
+The hosted web check failed on several earlier commits of this branch, mainly because
+Playwright's tracing added to a count that one browser test makes. It passes on
+`05231b4`; the web verification record explains the failures.
 
 The browser result covers whole gates only, and is evidence about the TypeScript
 simulator, not the GPU backend. The [web verification record](../web/VERIFICATION.md)
