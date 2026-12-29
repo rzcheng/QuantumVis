@@ -252,6 +252,20 @@ test('phase step: z or rz on any one qubit gives one state, readable after h on 
   expect(task!.check(of(3, ...chain, op('S', 0), op('S', 1)))).toBe(false);
 });
 
+test('phase step: the text describes rz on the loaded circuit, where z has already added π', () => {
+  const { circuit, body } = step('ghz-phase-kick');
+  const prose = body.map((block) => block.text).join('\n');
+  for (const phi of [-Math.PI / 2, 0.37, Math.PI / 2]) {
+    const { real, imag } = runCircuit(of(3, ...circuit.operations, op('RZ', 0, null, phi)));
+    const relative = Math.atan2(imag[7]! * real[0]! - real[7]! * imag[0]!, real[7]! * real[0]! + imag[7]! * imag[0]!);
+    near(Math.cos(relative), Math.cos(Math.PI + phi));
+    near(Math.sin(relative), Math.sin(Math.PI + phi));
+  }
+  expect(prose).toContain('adds φ to the relative phase');
+  expect(prose).not.toContain('sets the relative phase');
+  expect(prose).toContain('gives π + φ');
+});
+
 test('four-qubit step: two bell pairs share the zero arrows but not the state', () => {
   const { circuit, task } = step('ghz-four-qubits');
   const pairs = runCircuit(circuit);

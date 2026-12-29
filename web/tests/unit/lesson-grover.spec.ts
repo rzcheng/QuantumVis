@@ -201,6 +201,15 @@ test('the task accepts any correct oracle and rejects shortcuts', () => {
   for (const [name, circuit] of Object.entries(wrong)) expect(task.check(circuit), name).toBe(false);
 });
 
+test('the task says that the oracle itself is judged, since one x reaches |01> too', () => {
+  const { task, start } = theTask();
+  const oneX = two(...start.operations.slice(0, 3), single('X', 1), ...start.operations.slice(3));
+  expectReal(runCircuit(oneX), [0, -1, 0, 0]);
+  expect(task.check(oneX)).toBe(false);
+  expect(task.prompt).toContain('The check looks at the oracle itself');
+  expect(task.prompt).toContain('it must return that same state, with a minus sign only for |01⟩');
+});
+
 test('checking does not change the circuit', () => {
   const { task } = theTask();
   const before = JSON.stringify(task.solution);

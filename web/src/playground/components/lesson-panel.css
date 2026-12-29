@@ -1,4 +1,6 @@
-.lp-root { container-type: inline-size; min-width: 0; font-size: 15px; }
+.lp-root { min-width: 0; font-size: 15px; }
+/* a size container could trap the fixed step buttons, so only the list is one. */
+.lp-root:not(.lp-open) { container-type: inline-size; }
 .lp-root p { margin: 0; }
 .lp-open { max-width: 760px; }
 .lp-nowrap { white-space: nowrap; }
@@ -46,7 +48,7 @@
 .lp-math + .lp-math { margin-top: -8px; }
 .lp-root sup, .lp-root sub { font-size: 0.75em; line-height: 0; }
 .lp-circuit-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; margin-top: 14px; }
-.lp-circuit-line p { color: var(--muted); font-size: 14px; }
+.lp-look { padding: 6px 14px; border-color: #56626a; font-size: 14px; }
 
 .lp-task { margin-top: 14px; padding: 16px 16px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
 .lp-task h4 { margin: 0 0 6px; color: var(--accent); font-size: 14px; font-weight: 600; }
@@ -58,5 +60,22 @@
 .lp-hint summary { min-height: 40px; padding: 8px 12px 8px 0; }
 .lp-hint p { max-width: 65ch; padding-bottom: 10px; }
 
-.lp-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
-.lp-nav button { min-width: 88px; }
+/* the step buttons stay on screen while the step scrolls. */
+.lp-nav { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 20px; padding: 12px 0; border-top: 1px solid var(--border); background: #141719; }
+.lp-nav button { min-width: 76px; }
+.lp-nav .lp-return { display: none; }
+.lp-open :is(button, summary, h3) { scroll-margin-bottom: 76px; }
+
+/* keep in step with the one-column rule in playground.css. here the views are far below the text, so the buttons stay put. */
+@media (max-width: 1099.98px) {
+  .lp-nav { position: fixed; right: 0; left: 0; z-index: 9; margin: 0; padding: 8px max(24px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  .lp-nav .lp-return { display: block; padding: 6px 8px; }
+  :root:has(.lp-nav) { scroll-padding-bottom: 72px; }
+  body:has(.lp-nav) { padding-bottom: 64px; }
+}
+@media (max-width: 650px) {
+  .lp-nav { padding-right: 16px; padding-left: 16px; }
+  .lp-next-title { display: none; }
+}
+/* the empty gate card says nothing a lesson needs; it returns with a selected gate. */
+.pg-side:has(.lp-open) > .gi-empty { display: none; }

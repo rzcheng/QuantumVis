@@ -136,8 +136,9 @@ const steps: readonly LessonStep[] = [
     body: [
       text('Z multiplies the amplitude by −1 wherever its qubit is 1. In GHZ, all three qubits are 1 in the same branch, so Z on q0, q1 or q2 gives exactly the same state.'),
       math('(|000⟩ − |111⟩)/√2'),
-      text('RZ(φ) on any one qubit sets the relative phase to φ. RZ also adds a global phase, which no measurement can detect, so RZ(π) and Z give the same physical state.'),
+      text('RZ(φ) on any one qubit adds φ to the relative phase. It also adds a global phase, which no measurement can detect, so RZ(π) and Z give the same physical state. Starting from the GHZ state with a plus sign, before the Z:'),
       math('RZ(φ): (|000⟩ + e^{iφ}|111⟩)/√2, up to global phase'),
+      text('The circuit here already ends in Z, so its relative phase starts at π and an RZ(φ) placed after it gives π + φ.'),
       text('The probabilities and all three arrows stay as they were. The sign can still be measured: put H on every qubit, and the plus state gives only results with an even number of 1s, the minus state only results with an odd number.'),
     ],
     circuit: circuit(3, ...chain, gate('Z', 2)),

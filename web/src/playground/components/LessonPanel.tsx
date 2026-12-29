@@ -19,6 +19,43 @@ const FOCUS_LABEL: Readonly<Record<LessonFocus, string>> = {
   bloch: 'the Bloch spheres',
   amplitudes: 'the amplitudes',
 };
+const FOCUS_TARGET: Readonly<Record<LessonFocus, string>> = {
+  circuit: '.cb',
+  bloch: '.bs-panel',
+  amplitudes: '.av-view',
+};
+const VIEW_GAP = 12;
+
+// brings a view between the sticky playback bar and the step buttons, then outlines it briefly.
+function showView(focus: LessonFocus) {
+  const view = document.querySelector<HTMLElement>(FOCUS_TARGET[focus]);
+  if (!view) return;
+  // the circuit sits above the playback bar, so nothing covers it.
+  const covered = focus === 'circuit' ? 0 : document.querySelector('.pg-playback')?.getBoundingClientRect().height ?? 0;
+  const card = view.closest<HTMLElement>('.surface') ?? view;
+  const box = card.getBoundingClientRect();
+  const nav = document.querySelector('.lp-nav');
+  const floor = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : window.innerHeight;
+  if (box.top < covered || box.bottom > floor) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollBy({ top: box.top - covered - VIEW_GAP, behavior: still ? 'instant' : 'smooth' });
+  }
+  if (!view.hasAttribute('tabindex')) view.tabIndex = -1;
+  view.focus({ preventScroll: true });
+  const outline = { outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '3px' };
+  card.animate([
+    { ...outline, outlineColor: '#83c5ba' }, { ...outline, outlineColor: '#83c5ba', offset: 0.6 },
+    { ...outline, outlineColor: 'transparent' },
+  ], 1800);
+}
+
+// a heading that is off screen, or so low that its text is, goes to the top.
+function showHeading(heading: HTMLElement | null) {
+  if (!heading) return;
+  heading.focus({ preventScroll: true });
+  const { top } = heading.getBoundingClientRect();
+  if (top < 0 || top > window.innerHeight / 2) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
 
 // how far back a failed check looks for a circuit that did meet the goal.
 const LOOKBACK = 12;
@@ -58,7 +95,7 @@ function checkTask(task: LessonTask, start: Circuit, circuit: Circuit): { met: b
       return { met: false, message: `Close. Stopping after operation ${length} would meet the goal, but what follows changes the result.` };
     }
   }
-  return { met: false, message: 'Not yet. Step through the circuit to find where it departs from the goal, or open the hint.' };
+  return { met: false, message: 'Not yet. Step through the circuit and compare it with everything the task asks for, or open the hint.' };
 }
 
 function TaskSection({ step, task, circuit, onLoad }: {
@@ -178,7 +215,7 @@ export default function LessonPanel({ lessons, circuit, lessonId, stepIndex, onO
 
   // only navigation made inside the panel takes focus.
   useEffect(() => {
-    if (moveFocus.current) heading.current?.focus();
+    if (moveFocus.current) showHeading(heading.current);
     moveFocus.current = false;
   }, [stepId]);
 
@@ -200,7 +237,7 @@ export default function LessonPanel({ lessons, circuit, lessonId, stepIndex, onO
   };
   const go = (target: Lesson, position: number) => {
     const next = target.steps[position];
-    if (next.id === step.id) heading.current?.focus();
+    if (next.id === step.id) showHeading(heading.current);
     else moveFocus.current = true;
     onOpen(target.id, position);
     load(next);
@@ -226,15 +263,17 @@ export default function LessonPanel({ lessons, circuit, lessonId, stepIndex, onO
     </div>
     <StepBody step={step} />
     <div className="lp-circuit-line">
-      <p>Look at {FOCUS_LABEL[step.focus]}.</p>
+      <button type="button" className="lp-look" onClick={() => showView(step.focus)}>Look at {FOCUS_LABEL[step.focus]}</button>
       <button type="button" className="lp-quiet" onClick={() => load(step)}>Reload circuit</button>
     </div>
     {step.task && <TaskSection key={step.id} step={step} task={step.task} circuit={circuit} onLoad={onLoad} />}
     <div className="lp-nav">
       <button type="button" disabled={index === 0} onClick={() => go(lesson, index - 1)}>Back</button>
+      <button type="button" className="lp-quiet lp-return" onClick={() => showHeading(heading.current)}>Step text</button>
       {!atEnd && <button type="button" className="lp-primary" onClick={() => go(lesson, index + 1)}>Next</button>}
-      {atEnd && nextLesson && <button type="button" className="lp-primary" onClick={() => go(nextLesson, 0)}>
-        Next lesson: {nextLesson.title}
+      {atEnd && nextLesson && <button type="button" className="lp-primary" aria-label={`Next lesson: ${nextLesson.title}`}
+        onClick={() => go(nextLesson, 0)}>
+        Next lesson<span className="lp-next-title">: {nextLesson.title}</span>
       </button>}
       {atEnd && !nextLesson && <button type="button" className="lp-primary" onClick={close}>Back to all lessons</button>}
     </div>

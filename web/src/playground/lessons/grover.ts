@@ -141,8 +141,8 @@ const grover: Lesson = {
       cursor: 12,
       focus: 'circuit',
       task: {
-        prompt: 'Change the oracle so the search finds |01⟩, which means q1 = 0 and q0 = 1. Keep the two opening H gates and the diffusion gates as they are.',
-        hint: 'The oracle is the first CZ. In |01⟩ only q1 is 0, so put an X on q1 just before that CZ and another just after it.',
+        prompt: 'Change the oracle so the search finds |01⟩, which means q1 = 0 and q0 = 1. Keep the two opening H gates and the diffusion gates as they are. The check looks at the oracle itself: given any single basis state, it must return that same state, with a minus sign only for |01⟩.',
+        hint: 'The oracle is the first CZ. In |01⟩ only q1 is 0, so put an X on q1 just before that CZ and another just after it. A single X can still end on |01⟩, but on its own it swaps basis states instead of only marking one.',
         solution: search2(MARK_01),
         check: marks01,
       },

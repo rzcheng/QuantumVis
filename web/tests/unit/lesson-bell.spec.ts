@@ -68,6 +68,14 @@ test('one qubit: equal odds, unit arrow along +x, second H restores |0⟩', () =
   expectState(after(state, g('H', 0)), [1, 0]);
 });
 
+test('|+⟩ is defined, and tied to +x, before any lesson uses it', () => {
+  const [first] = bell.steps;
+  const copy = first.body.map(block => block.text).join('\n');
+  expect(copy).toContain('H|0⟩ = (|0⟩ + |1⟩)/√2 = |+⟩');
+  expect(copy).toContain('along +x, the direction labelled |+⟩');
+  expect(copy).toContain('|0⟩ (+z)');
+});
+
 test('predict: the stated state before CX and the revealed one after it', () => {
   expectState(at('bell-predict'), [r, r, 0, 0]);
   expect(step('bell-predict').circuit.operations[1]).toEqual(cx(0, 1));

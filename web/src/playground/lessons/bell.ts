@@ -33,9 +33,9 @@ const bell: Lesson = {
       title: 'Start with one qubit',
       body: [
         text('The qubit starts in |0⟩. The H gate turns it into an equal superposition of |0⟩ and |1⟩.'),
-        math('H|0⟩ = (|0⟩ + |1⟩)/√2'),
-        text('Each amplitude is 1/√2, about 0.707. A probability is the squared size of an amplitude, so a measurement gives 0 or 1 with probability 1/2 each.'),
-        text('The state itself is not uncertain. Its Bloch arrow has length 1 and points along +x. A second H would bring the qubit back to |0⟩ exactly.'),
+        math('H|0⟩ = (|0⟩ + |1⟩)/√2 = |+⟩'),
+        text('This state is written |+⟩. Each amplitude is 1/√2, about 0.707. A probability is the squared size of an amplitude, so a measurement gives 0 or 1 with probability 1/2 each.'),
+        text('The state itself is not uncertain. Its Bloch arrow has length 1 and points along +x, the direction labelled |+⟩ on the sphere. The ends of the vertical z axis are |0⟩ (+z) and |1⟩ (−z). A second H would bring the qubit back to |0⟩ exactly.'),
       ],
       circuit: circuit(1, single('H', 0)),
       cursor: 1,

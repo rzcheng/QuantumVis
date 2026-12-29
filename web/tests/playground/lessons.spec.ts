@@ -477,3 +477,90 @@ test('in one column, each step starts with its heading in view', async ({ page }
   await expect(button(page, 'Bell states')).toBeFocused();
   await expect(button(page, 'Bell states')).toBeInViewport();
 });
+
+test('Grover search: an x left in the oracle finds |01⟩, and the task says why it is refused', async ({ page }) => {
+  await open(page);
+  await openLesson(page, 'Grover search');
+  await goToStep(page, 'Mark a different item');
+  await expect(page.locator('.lp-task')).toContainText('The check looks at the oracle itself');
+  await place(page, 'X', 4, 1);
+  await button(page, 'To end').click();
+  await expectState(page, { '01': -1 });
+  await expectVerdict(page, 'compare it with everything the task asks for');
+});
+
+// whole button on screen and nothing drawn over it.
+const uncovered = (page: Page, selector: string) => page.locator(selector).evaluate(element => {
+  const box = element.getBoundingClientRect();
+  const x = (box.left + box.right) / 2;
+  return [box.top + 2, box.bottom - 2].every(y => element.contains(document.elementFromPoint(x, y)));
+});
+
+for (const [width, height] of [[1280, 800], [1366, 768], [1440, 900], [1280, 640], [768, 1024], [390, 844], [360, 640]] as const) {
+  test(`the button that moves on is whole on every step at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('playground/');
+    await openLesson(page, 'Bell states');
+    for (const [position, lesson] of LESSONS.entries()) {
+      for (const [index, step] of lesson.steps.entries()) {
+        await expect(page.getByRole('heading', { level: 3, name: step.title, exact: true })).toBeFocused();
+        expect(await uncovered(page, '.lp-nav .lp-primary'), step.id).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), step.id).toBe(true);
+        const last = index === lesson.steps.length - 1;
+        if (last && position === LESSONS.length - 1) return;
+        await button(page, last ? `Next lesson: ${LESSONS[position + 1].title}` : 'Next').click();
+      }
+    }
+  });
+}
+
+test('on a phone, a step leads to the view it names and on to the next step', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('playground/');
+  await openLesson(page, 'Bell states');
+  const heading = (name: string) => page.getByRole('heading', { level: 3, name, exact: true });
+  const views = [
+    ['Look at the Bloch spheres', page.locator('.bs-panel')],
+    ['Look at the circuit', page.getByRole('group', { name: 'Circuit builder' })],
+    ['Look at the amplitudes', page.getByRole('region', { name: 'State vector amplitudes' })],
+  ] as const;
+  for (const [index, [name, view]] of views.entries()) {
+    await button(page, name).click();
+    await expect(view).toBeFocused();
+    await expect(view).toBeInViewport();
+    const top = (await view.boundingBox())!.y;
+    const bar = (await page.locator('.pg-playback').boundingBox())!;
+    expect(top).toBeGreaterThanOrEqual(index === 1 ? 0 : bar.y + bar.height);
+    expect(top).toBeLessThan(400);
+    // the lesson text is one press away, and so is the next step.
+    await button(page, 'Step text').click();
+    await expect(heading(lessonOf('bell').steps[index].title)).toBeInViewport({ ratio: 1 });
+    await button(page, name).click();
+    await button(page, 'Next').click();
+    await expect(heading(lessonOf('bell').steps[index + 1].title)).toBeFocused();
+    await expect(heading(lessonOf('bell').steps[index + 1].title)).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('on a phone, the page can scroll its footer clear of the step buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('playground/');
+  await openLesson(page, 'Bell states');
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const footer = (await page.locator('.pg-page > footer').boundingBox())!;
+  expect(footer.y + footer.height).toBeLessThanOrEqual((await page.locator('.lp-nav').boundingBox())!.y);
+});
+
+test('the empty gate card gives its room to an open lesson and returns with a gate', async ({ page }) => {
+  await open(page);
+  const card = page.getByRole('heading', { level: 3, name: 'Gate details' });
+  await expect(card).toBeVisible();
+  await openLesson(page, 'Bell states');
+  await expect(card).toBeHidden();
+  await gates(page).first().click();
+  await expect(page.locator('.pg-side .gi')).toBeVisible();
+  expect(await uncovered(page, '.lp-nav .lp-primary')).toBe(true);
+  await button(page, 'All lessons').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pg-side .gi')).toBeVisible();
+});
