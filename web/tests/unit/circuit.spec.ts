@@ -3,7 +3,9 @@ import {
   affectedByResize,
   circuitsEqual,
   createGate,
+  decimalAngle,
   formatAngle,
+  formatDegrees,
   gateLabel,
   insertGate,
   isControlled,
@@ -296,6 +298,30 @@ test.describe('labels and angles', () => {
       [Math.PI / 2 + 1e-9, '1.5708'],
     ];
     for (const [angle, text] of cases) expect(formatAngle(angle)).toBe(text);
+  });
+
+  test('very large angles are written compactly and stay finite', () => {
+    const cases: readonly (readonly [number, string, string | null])[] = [
+      [1e6, '1000000.0000', '5.7296e7°'],
+      [-9999999.5, '−9999999.5000', '−5.7296e8°'],
+      [1e7, '1e7', '5.7296e8°'],
+      [-1e20, '−1e20', '−5.7296e21°'],
+      [1.23456e20, '1.2346e20', '7.0735e21°'],
+      [1e306, '1e306', '5.7296e307°'],
+      [1e307, '1e307', null],
+      [Number.MAX_VALUE, '1.7977e308', null],
+    ];
+    for (const [angle, radians, degrees] of cases) {
+      expect(formatAngle(angle)).toBe(radians);
+      expect(decimalAngle(angle)).toBe(radians);
+      expect(formatDegrees(angle)).toBe(degrees);
+    }
+    expect(parseAngle('1.2346e20')).toBe(1.2346e20);
+  });
+
+  test('degrees and plain radians next to the angle field', () => {
+    expect([Math.PI / 2, -Math.PI, 0.7, 0, -1e-6].map(formatDegrees)).toEqual(['90°', '−180°', '40.1°', '0°', '0°']);
+    expect([Math.PI / 2, -Math.PI, 0, -1e-6].map(decimalAngle)).toEqual(['1.5708', '−3.1416', '0.0000', '0.0000']);
   });
 
   test('common fractions survive format then parse', () => {

@@ -23,12 +23,14 @@
 .gi-swap svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 .gi-angle { display: grid; gap: 12px; }
-.gi-angle-text { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr); gap: 6px 14px; align-items: center; }
+.gi-angle-text { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 6px 14px; align-items: center; }
 .gi-angle-text label { grid-column: 1 / -1; }
 .gi-angle-text input { width: 100%; min-height: 40px; padding: 6px 12px; color: inherit; background: #141719; border: 1px solid #657179; border-radius: 4px; }
 .gi-angle-text input:hover { border-color: var(--accent); }
 .gi-angle-text input[aria-invalid="true"] { border-color: #dca18c; }
 .gi .gi-note { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gi-readout { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.gi-readout span { white-space: nowrap; }
 .gi .gi-error { grid-column: 1 / -1; color: #e3ab97; }
 .gi-slider input {
   --gi-a: calc(8px + (100% - 16px) * var(--gi-from));
@@ -48,6 +50,8 @@
 .gi-scale span:nth-child(3) { left: 50%; }
 .gi-scale span:nth-child(4) { left: 75%; }
 .gi-scale span:nth-child(5) { left: 100%; }
+/* clears the tick labels above it. */
+.gi-slider .gi-note { margin-top: 6px; }
 .gi-common { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .gi-common button { padding: 6px 2px; }
 .gi-common button[aria-pressed="true"] { border-color: var(--accent); background: #23332f; color: var(--accent); }
@@ -71,7 +75,26 @@
 .gi-matrix tbody tr:first-child td::after { top: 0; }
 .gi-matrix tbody tr:last-child td::after { bottom: 0; }
 
+/* keeps the buttons beside a rotation's label in the side column. */
+@container (max-width: 340px) {
+  .gi-header { gap: 12px; }
+  .gi-header h3 { font-size: 15px; }
+  .gi-buttons { gap: 6px; }
+  .gi-buttons button { padding-inline: 10px; }
+}
 @container (min-width: 620px) {
   .gi-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
   .gi-action { border-left: 1px solid var(--border); padding-left: 32px; }
+}
+@media (forced-colors: active) {
+  /* keeps the filled part of the track, which is a gradient of system colors here. */
+  .gi-slider input {
+    --gi-track: linear-gradient(to right, CanvasText var(--gi-a), Highlight var(--gi-a) var(--gi-b), CanvasText var(--gi-b));
+    forced-color-adjust: none; outline-color: Highlight;
+  }
+  /* some system highlights are translucent; the canvas keeps the track from showing through. */
+  .gi-slider input::-webkit-slider-thumb { background: linear-gradient(Highlight, Highlight), Canvas; }
+  .gi-slider input::-moz-range-thumb { background: linear-gradient(Highlight, Highlight), Canvas; }
+  .gi-common button[aria-pressed="true"] { border-color: Highlight; color: Highlight; }
+  .gi-matrix tbody td::after { background: CanvasText; }
 }

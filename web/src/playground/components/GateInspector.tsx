@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
-import { formatAngle, gateLabel, isRotation, parseAngle } from '../model/circuit';
+import { decimalAngle, formatAngle, formatDegrees, gateLabel, isRotation, parseAngle } from '../model/circuit';
 import { matrixOf } from '../sim/simulator';
 import type { Circuit, GateName, GateOp } from '../types';
 import './gate-inspector.css';
@@ -151,6 +151,7 @@ function AngleText({ angle, onCommit }: { angle: number; onCommit: (angle: numbe
   const [invalid, setInvalid] = useState(false);
   // an edit made elsewhere (slider, undo) replaces unfinished text.
   const active = draft !== null && draft.from === angle ? draft : null;
+  const degrees = formatDegrees(angle);
   const showError = active !== null && invalid;
 
   function reset() {
@@ -189,7 +190,7 @@ function AngleText({ angle, onCommit }: { angle: number; onCommit: (angle: numbe
     <p id={`${id}-note`} className={showError ? 'gi-note gi-error' : 'gi-note'}>
       {showError
         ? <span role="alert">Not a valid angle. Try π/2, -3pi/4 or 0.25. The gate still uses {formatAngle(angle)}.</span>
-        : <span className="mono">{angle.toFixed(4).replace('-', '−')} rad · {Number((angle * 180 / Math.PI).toFixed(1)).toString().replace('-', '−')}°</span>}
+        : <span className="gi-readout mono"><span>{decimalAngle(angle)} rad</span> {degrees !== null && <span>{degrees}</span>}</span>}
     </p>
   </form>;
 }

@@ -460,3 +460,135 @@ test('selection follows its gate through edits and never points at a removed one
   await button(page, 'Done').click();
   await expect(heading(page)).toHaveText('Gate details');
 });
+
+const live = (page: Page) => page.locator('.wt-live');
+
+test('a toolbar message never comes back once another edit has been made', async ({ page }) => {
+  await open(page, '2.X0_H1');
+  await button(page, 'Clear').click();
+  await expect(notice(page)).toHaveText('Cleared 2 gates. Undo restores them.');
+  await page.locator('[data-gate="Y"]').click();
+  await page.locator('.cb-slot[data-column="0"][data-qubit="0"]').click();
+  await expect(gates(page)).toHaveCount(1);
+  await expect(notice(page)).toHaveText('');
+  await button(page, 'Remove').click();
+  await expect(gates(page)).toHaveCount(0);
+  // the circuit is empty again, but undo would now bring back only the y gate.
+  await expect(notice(page)).toHaveText('');
+
+  await button(page, 'Presets').click();
+  await page.getByRole('list', { name: 'Preset circuits' }).getByRole('button', { name: 'GHZ state' }).click();
+  await expect(notice(page)).toHaveText('Loaded GHZ state.');
+  await choose(page, 0);
+  await page.getByLabel('Target', { exact: true }).selectOption('1');
+  await expect(notice(page)).toHaveText('');
+  await page.getByLabel('Target', { exact: true }).selectOption('0');
+  expect(await sharedCircuit(page)).toBe('3.H0_CX0-1_CX1-2');
+  await expect(notice(page)).toHaveText('');
+
+  await button(page, 'Remove a qubit').click();
+  await expect(notice(page)).toHaveText('Removed 1 gate that used q2. Undo restores it.');
+  await button(page, 'Add a qubit').click();
+  await button(page, 'Remove a qubit').click();
+  await expect(notice(page)).toHaveText('');
+});
+
+test('undo and redo say what changed', async ({ page }) => {
+  await open(page, '2.X0_H1', 0);
+  await expect(live(page)).toHaveText('');
+  await page.getByLabel('Target', { exact: true }).selectOption('1');
+  await button(page, 'Remove').click();
+  await expect(live(page)).toHaveText('');
+  await button(page, 'Undo').focus();
+  await page.keyboard.press('Enter');
+  await expect(live(page)).toHaveText('Undid: X on q1 removed from step 1.');
+  await page.keyboard.press('Enter');
+  await expect(live(page)).toHaveText('Undid: step 1 changed from X on q0 to X on q1.');
+  await button(page, 'Redo').click();
+  await expect(live(page)).toHaveText('Redid: step 1 changed from X on q0 to X on q1.');
+  await button(page, 'Clear').click();
+  await expect(live(page)).toHaveText('');
+  await button(page, 'Undo').click();
+  await expect(live(page)).toHaveText('Undid: 2 gates cleared.');
+  await expect(notice(page)).toHaveText('');
+});
+
+test('undo speaks again when two changes read the same', async ({ page }) => {
+  await open(page, '1.RX0~0.50001', 0);
+  for (const text of ['0.50002', '0.50003']) {
+    await angleField(page).fill(text);
+    await angleField(page).press('Enter');
+  }
+  const words = 'Undid: step 1 changed from RX(0.5000) on q0 to RX(0.5000) on q0.';
+  await button(page, 'Undo').click();
+  await expect(live(page)).toHaveText(words);
+  await live(page).evaluate(region => {
+    new MutationObserver(() => region.setAttribute('data-changed', '')).observe(region, { childList: true, subtree: true, characterData: true });
+  });
+  await button(page, 'Undo').click();
+  await expect(live(page)).toHaveAttribute('data-changed', '');
+  await expect(live(page)).toHaveText(words);
+});
+
+test('very large angles stay finite and fit in the inspector', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '1.RX0~1e308_RZ0~-123456789012345680000_RY0~1.5', 0);
+    const fits = async () => {
+      await expect(inspector(page)).not.toContainText('Infinity');
+      const overflow = await inspector(page).evaluate(panel => [panel, ...panel.querySelectorAll('h3, p, input[type="text"]')]
+        .filter(item => item.scrollWidth > item.clientWidth).map(item => `${item.tagName} ${item.className}`));
+      expect(overflow).toEqual([]);
+    };
+    await expect(heading(page)).toHaveText('RX(1e308) on q0');
+    await expect(inspector(page)).toContainText('1e308 rad');
+    // the same angle in degrees is larger than any double.
+    await expect(inspector(page)).not.toContainText('°');
+    await fits();
+    await choose(page, 1);
+    await expect(heading(page)).toHaveText('RZ(−1.2346e20) on q0');
+    await expect(inspector(page)).toContainText('−1.2346e20 rad −7.0736e21°');
+    await fits();
+    await choose(page, 2);
+    await angleField(page).fill('9999999.9999');
+    await angleField(page).press('Enter');
+    await expect(angleField(page)).toHaveValue('9999999.9999');
+    await fits();
+    await angleField(page).fill('1e20');
+    await angleField(page).press('Enter');
+    await expect(angleField(page)).toHaveValue('1e20');
+    await fits();
+  }
+});
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`the angle slider and pressed angle are visible in ${colorScheme} forced colors`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme });
+    await open(page, '1.RX0~0.8', 0);
+    await page.mouse.move(0, 0);
+    // distinct colors along the middle of the slider: background, track, and thumb or filled track.
+    const png = (await slider(page).screenshot()).toString('base64');
+    const seen = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const at = (x: number, y: number) => context.getImageData(Math.round(x), Math.round(y), 1, 1).data.join();
+      const middle = image.height / 2;
+      const thumb = 8 + (image.width - 16) * (12 / 48 + 2) / 4;
+      return { page: at(20, 4), track: at(20, middle), thumb: at(thumb, middle), thumbEdge: at(thumb, middle - 6) };
+    }, png);
+    expect(seen.track).not.toBe(seen.page);
+    expect(seen.thumb).not.toBe(seen.page);
+    expect(seen.thumb).not.toBe(seen.track);
+    expect(seen.thumbEdge).toBe(seen.thumb);
+
+    await button(page, 'π/4').click();
+    const border = (name: string) => button(page, name).evaluate(item => getComputedStyle(item).borderColor);
+    expect(await border('π/4')).not.toBe(await border('π/2'));
+  });
+}

@@ -183,7 +183,7 @@ export function affectedByResize(circuit: Circuit, n: number): number {
   return circuit.operations.filter((op) => !fits(op, numQubits)).length;
 }
 
-function gatesEqual(a: GateOp, b: GateOp): boolean {
+export function gatesEqual(a: GateOp, b: GateOp): boolean {
   return (
     a.name === b.name && a.target === b.target && a.control === b.control && a.angle === b.angle
   );
@@ -210,6 +210,15 @@ const MAX_NUMERATOR = 128;
 // absorbs rounding in sums of angles while staying far below the printed precision
 const FRACTION_TOLERANCE = 1e-12;
 
+// four decimals stop being useful, and stop fitting, for magnitudes from here up.
+const COMPACT_FROM = 1e7;
+
+// e.g. "1.2346e20", which `parseAngle` also reads.
+function compact(magnitude: number): string {
+  const [digits, exponent] = magnitude.toExponential(4).split('e+');
+  return `${Number(digits)}e${exponent}`;
+}
+
 export function formatAngle(radians: number): string {
   if (!Number.isFinite(radians)) return String(radians);
   if (Math.abs(radians) <= FRACTION_TOLERANCE) return '0';
@@ -222,8 +231,22 @@ export function formatAngle(radians: number): string {
     const top = numerator === 1 ? 'π' : `${numerator}π`;
     return `${sign}${top}${denominator === 1 ? '' : `/${denominator}`}`;
   }
-  const digits = magnitude.toFixed(4);
-  return Number(digits) === 0 ? digits : `${sign}${digits}`;
+  return decimalAngle(radians);
+}
+
+// always a plain number, never a fraction of π.
+export function decimalAngle(radians: number): string {
+  const magnitude = Math.abs(radians);
+  const digits = magnitude < COMPACT_FROM ? magnitude.toFixed(4) : compact(magnitude);
+  return radians < 0 && Number(digits) !== 0 ? `−${digits}` : digits;
+}
+
+// null when the angle in degrees is too large for a double.
+export function formatDegrees(radians: number): string | null {
+  const magnitude = (Math.abs(radians) / Math.PI) * 180;
+  if (!Number.isFinite(magnitude)) return null;
+  const digits = magnitude < COMPACT_FROM ? String(Number(magnitude.toFixed(1))) : compact(magnitude);
+  return `${radians < 0 && digits !== '0' ? '−' : ''}${digits}°`;
 }
 
 const NUMBER = String.raw`(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;

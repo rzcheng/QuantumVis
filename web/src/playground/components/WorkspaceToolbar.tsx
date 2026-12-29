@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { describeChange } from '../model/changes';
 import { affectedByResize, circuitsEqual, setNumQubits } from '../model/circuit';
 import { PRESETS } from '../model/presets';
 import { MAX_QUBITS } from '../types';
@@ -78,11 +79,32 @@ function PresetMenu({ circuit, onLoad }: { circuit: Circuit; onLoad: (circuit: C
   </div>;
 }
 
+interface Travel {
+  readonly verb: 'Undid' | 'Redid';
+  readonly from: Circuit;
+}
+
+// speaks what undo and redo changed; the diagram already shows it to everyone else.
+function useTravelMessage(circuit: Circuit) {
+  const pending = useRef<Travel | null>(null);
+  const [message, setMessage] = useState({ id: 0, text: '' });
+  useEffect(() => {
+    const travel = pending.current;
+    pending.current = null;
+    const change = travel === null ? ''
+      : travel.verb === 'Undid' ? describeChange(circuit, travel.from) : describeChange(travel.from, circuit);
+    // a new id replaces the text node, so repeated words are spoken again.
+    setMessage(({ id }) => ({ id: id + 1, text: travel === null || change === '' ? '' : `${travel.verb}: ${change}.` }));
+  }, [circuit]);
+  return { message, travel: (verb: Travel['verb']) => { pending.current = { verb, from: circuit }; } };
+}
+
 export default function WorkspaceToolbar(props: WorkspaceToolbarProps) {
   const { circuit, canUndo, canRedo, onUndo, onRedo, onClear, onQubits, onLoad } = props;
-  // shown only while the circuit is still the one the message describes.
   const [notice, setNotice] = useState<{ readonly text: string; readonly result: Circuit } | null>(null);
-  const message = notice !== null && circuitsEqual(notice.result, circuit) ? notice.text : '';
+  const { message, travel } = useTravelMessage(circuit);
+  // dropped for good at the next edit, so a later circuit that happens to match cannot revive it.
+  if (notice !== null && !circuitsEqual(notice.result, circuit)) setNotice(null);
 
   function resize(n: number) {
     const dropped = affectedByResize(circuit, n);
@@ -116,10 +138,11 @@ export default function WorkspaceToolbar(props: WorkspaceToolbarProps) {
     <PresetMenu circuit={circuit} onLoad={load} />
     <QubitStepper value={circuit.numQubits} onQubits={resize} />
     <div className="wt-history">
-      <ActionButton text="Undo" blocked={!canUndo} onPress={onUndo} />
-      <ActionButton text="Redo" blocked={!canRedo} onPress={onRedo} />
+      <ActionButton text="Undo" blocked={!canUndo} onPress={() => { travel('Undid'); onUndo(); }} />
+      <ActionButton text="Redo" blocked={!canRedo} onPress={() => { travel('Redid'); onRedo(); }} />
       <ActionButton text="Clear" blocked={circuit.operations.length === 0} onPress={clear} />
     </div>
-    <p className="wt-notice" role="status">{message}</p>
+    <p className="wt-notice" role="status">{notice?.text}</p>
+    <p className="wt-live" role="status"><span key={message.id}>{message.text}</span></p>
   </div>;
 }
