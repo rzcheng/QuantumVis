@@ -168,7 +168,7 @@ test('tile angles stay within five characters and a sign', () => {
   const cases: readonly (readonly [number, string])[] = [
     [0, '0'], [Math.PI / 2, 'π/2'], [(-3 * Math.PI) / 4, '−3π/4'], [1, '1.00'], [-2.5, '−2.50'], [99.96, '100.0'],
     [1000, '1000'], [-12345, '−12345'], [99999.7, '1e5'], [1e6, '1e6'], [123456, '1.2e5'], [1e15, '1e15'],
-    [123456789012345680000, '1e20'], [1e21, '1e21'], [1.7e100, '2e100'], [Number.MAX_VALUE, '2e308'], [-1e308, '−1e308'],
+    [123456789012345680000, '1e20'], [-1.2346e20, '−1e20'], [1e21, '1e21'], [1.7e100, '2e100'], [Number.MAX_VALUE, '2e308'], [-1e308, '−1e308'],
   ];
   for (const [angle, text] of cases) expect(tileAngle(angle)).toBe(text);
   for (let power = -320; power <= 307; power++) {

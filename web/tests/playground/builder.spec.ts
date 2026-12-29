@@ -748,7 +748,7 @@ test.describe('keyboard focus', () => {
 
 test.describe('drawing', () => {
   test('angle labels stay inside their tile at any size', async ({ page }) => {
-    await open(page, '1.1.RX0~1e308_RY0~-1e308_RZ0~123456789012345680000_RX0~1000000_RX0~-12345_RX0~-402.5_RX0~2.5');
+    await open(page, '1.1.RX0~1e308_RY0~-1e308_RZ0~-123460000000000000000_RX0~1000000_RX0~-12345_RX0~-402.5_RX0~2.5');
     const widths = await page.locator('.cb-gate').evaluateAll(gates => gates.map(node => {
       const tile = node.querySelector('.cb-tile')!.getBoundingClientRect();
       const label = node.querySelector('.cb-angle')!.getBoundingClientRect();
