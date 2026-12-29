@@ -513,6 +513,36 @@ test('undo and redo say what changed', async ({ page }) => {
   await expect(notice(page)).toHaveText('');
 });
 
+test('undo and redo from the keyboard are spoken once, and the builder drops its older message', async ({ page }) => {
+  await open(page, '2.H0_CX0-1');
+  const builder = page.locator('.cb-announce');
+  await gates(page).first().focus();
+  await page.keyboard.press('Delete');
+  await expect(builder).toHaveText('H on q0 removed.');
+  await expect(live(page)).toHaveText('');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(live(page)).toHaveText('Undid: H on q0 removed from step 1.');
+  await expect(builder).toHaveText('');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(live(page)).toHaveText('Redid: H on q0 removed from step 1.');
+  await expect(builder).toHaveText('');
+  // nothing is left to redo, so nothing is said again.
+  await live(page).evaluate(region => {
+    new MutationObserver(() => region.setAttribute('data-changed', '')).observe(region, { childList: true, subtree: true, characterData: true });
+  });
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await gates(page).first().click();
+  await expect(gates(page).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(live(page)).not.toHaveAttribute('data-changed');
+
+  await gates(page).first().press('Delete');
+  await expect(builder).toHaveText('CX q0 → q1 removed.');
+  await expect(live(page)).toHaveText('');
+  await button(page, 'Undo').click();
+  await expect(live(page)).toHaveText('Undid: CX q0 → q1 removed from step 1.');
+  await expect(builder).toHaveText('');
+});
+
 test('undo speaks again when two changes read the same', async ({ page }) => {
   await open(page, '1.RX0~0.50001', 0);
   for (const text of ['0.50002', '0.50003']) {

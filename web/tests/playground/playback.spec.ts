@@ -552,3 +552,21 @@ test('the same keys outside the region, or with a modifier, leave playback alone
   await advance(page, 50);
   expect(await read(page)).toMatchObject({ cursor: 1, playing: false });
 });
+
+test('the spoken step is dropped once an edit or a seek makes it untrue', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('playground/');
+  const live = page.locator('.pc-live');
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await press('To end');
+  await expect(live).toHaveText('Step 2 of 2, CX q0 → q1');
+  await press('Clear');
+  await expect(live).toHaveText('');
+  await press('Undo');
+  await expect(live).toHaveText('');
+  await press('To start');
+  await press('To end');
+  await expect(live).toHaveText('Step 2 of 2, CX q0 → q1');
+  await page.getByRole('slider', { name: 'Step', exact: true }).fill('1');
+  await expect(live).toHaveText('');
+});

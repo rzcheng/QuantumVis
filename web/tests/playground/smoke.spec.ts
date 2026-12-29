@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from '../../src/playground/model/presets';
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -322,6 +323,22 @@ for (const width of [1280, 1100, 768, 390]) {
       await expect(notice).toHaveCSS('opacity', '0');
       await page.locator('.cb-cancel').click();
     }
+  });
+}
+
+for (const width of [1280, 1366, 1440, 1600]) {
+  test(`a toolbar message of two lines does not move the circuit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('playground/');
+    const top = async () => (await page.locator('.cb-scroll').boundingBox())!.y;
+    const before = await top();
+    for (const { name } of PRESETS) {
+      await page.getByRole('button', { name: 'Presets', exact: true }).click();
+      await page.getByRole('list', { name: 'Preset circuits' }).getByRole('button', { name }).click();
+      expect(await top(), name).toBe(before);
+    }
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    expect(await top()).toBe(before);
   });
 }
 

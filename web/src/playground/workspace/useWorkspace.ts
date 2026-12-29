@@ -6,7 +6,7 @@ import { createEditor, landingIndex, reduceEditor } from './editor';
 
 // joins the editor to playback, so every edit also leaves the cursor somewhere useful.
 export function useWorkspace(initial: Circuit, initialStep: number) {
-  const [{ history, selected }, dispatch] = useReducer(reduceEditor, initial, createEditor);
+  const [{ history, selected, travel }, dispatch] = useReducer(reduceEditor, initial, createEditor);
   const circuit = history.present;
   const playback = usePlayback(circuit);
   const { step, seek, next } = playback;
@@ -51,7 +51,7 @@ export function useWorkspace(initial: Circuit, initialStep: number) {
   const select = useCallback((index: number | null) => dispatch({ type: 'select', index }), []);
 
   return {
-    circuit, selected, playback, canUndo: canUndo(history), canRedo: canRedo(history),
+    circuit, selected, travel, playback, canUndo: canUndo(history), canRedo: canRedo(history),
     insert, move, remove, replace, setQubits, load, undo, redo, clear, select,
   };
 }

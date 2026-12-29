@@ -3,9 +3,19 @@ import { insertGate, moveGate, removeGate, replaceGate, setNumQubits } from '../
 import { createHistory, pushHistory, redo, undo, type History } from '../model/history';
 import type { Circuit, GateOp } from '../types';
 
+// the last undo or redo, kept until another edit so that it can be put into words.
+export interface Travel {
+  readonly verb: 'undo' | 'redo';
+  readonly from: Circuit;
+  readonly to: Circuit;
+  // tells apart repeated undos that read the same.
+  readonly count: number;
+}
+
 export interface EditorState {
   readonly history: History;
   readonly selected: number | null;
+  readonly travel: Travel | null;
 }
 
 export type EditorAction =
@@ -19,7 +29,7 @@ export type EditorAction =
   | { readonly type: 'undo' | 'redo' | 'clear' };
 
 export function createEditor(circuit: Circuit): EditorState {
-  return { history: createHistory(circuit), selected: null };
+  return { history: createHistory(circuit), selected: null, travel: null };
 }
 
 function sameGate(a: GateOp, b: GateOp): boolean {
@@ -45,11 +55,21 @@ export function keptSelection(before: Circuit, after: Circuit, selected: number 
   return null;
 }
 
-function withHistory(state: EditorState, history: History): EditorState {
+type Change = Omit<EditorState, 'travel'>;
+
+function withHistory(state: EditorState, history: History): Change {
   return { history, selected: keptSelection(state.history.present, history.present, state.selected) };
 }
 
 export function reduceEditor(state: EditorState, action: EditorAction): EditorState {
+  const next = change(state, action);
+  const [from, to] = [state.history.present, next.history.present];
+  if (from === to) return { ...next, travel: state.travel };
+  if (action.type !== 'undo' && action.type !== 'redo') return { ...next, travel: null };
+  return { ...next, travel: { verb: action.type, from, to, count: (state.travel?.count ?? 0) + 1 } };
+}
+
+function change(state: EditorState, action: EditorAction): Change {
   const { history, selected } = state;
   const circuit = history.present;
   switch (action.type) {

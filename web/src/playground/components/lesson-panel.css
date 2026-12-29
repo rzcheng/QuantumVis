@@ -64,7 +64,7 @@
 .lp-nav { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 20px; padding: 12px 0; border-top: 1px solid var(--border); background: #141719; }
 .lp-nav button { min-width: 76px; }
 .lp-nav .lp-return { display: none; }
-.lp-open :is(button, summary, h3) { scroll-margin-bottom: 76px; }
+.lp-open :is(button, summary, h3, .lp-result) { scroll-margin-bottom: 76px; }
 
 /* keep in step with the one-column rule in playground.css. here the views are far below the text, so the buttons stay put. */
 @media (max-width: 1099.98px) {

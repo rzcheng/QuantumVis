@@ -120,6 +120,13 @@ function TaskSection({ step, task, circuit, onLoad }: {
       : 'Your circuit is already the sample solution.');
   };
 
+  // the gate card can leave little room, and an answer below it would go unseen.
+  const result = useRef<HTMLDivElement>(null);
+  const run = feedback?.run ?? 0;
+  useEffect(() => {
+    if (run > 0) result.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [run]);
+
   return <section className="lp-task" aria-labelledby={`${id}-task`}>
     <h4 id={`${id}-task`}>Task</h4>
     <p><Notation>{task.prompt}</Notation></p>
@@ -127,7 +134,7 @@ function TaskSection({ step, task, circuit, onLoad }: {
       <button type="button" className="lp-primary" onClick={check}>Check</button>
       <button type="button" onClick={showSolution}>Show solution</button>
     </div>
-    <div className="lp-result" role="status">
+    <div className="lp-result" role="status" ref={result}>
       {current && <p key={current.run} className={current.met ? 'lp-met' : undefined}>
         {current.message}
       </p>}

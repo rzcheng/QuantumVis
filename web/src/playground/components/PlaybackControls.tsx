@@ -86,6 +86,9 @@ export default function PlaybackControls({ playback, circuit, note = true }: {
   // announce once, where a command from here comes to rest; edits and scrubbing stay quiet.
   const [announcement, setAnnouncement] = useState('');
   const awaiting = useRef(false);
+  // what was announced can stop being true, as when an edit takes the step away.
+  if (announcement !== '' && announcement !== status) setAnnouncement('');
+  useEffect(() => { awaiting.current = false; }, [circuit]);
   useEffect(() => {
     if (moving || !awaiting.current) return;
     awaiting.current = false;

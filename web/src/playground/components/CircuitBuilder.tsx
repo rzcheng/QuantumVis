@@ -35,6 +35,9 @@ export interface CircuitBuilderProps {
   readonly onStep: (step: number) => void;
 }
 
+// a new object for every message, so that one sent with an edit can be told from an older one.
+const SILENT = { text: '' };
+
 interface FocusRequest {
   readonly index: number;
   readonly scroll: boolean;
@@ -66,7 +69,14 @@ export default function CircuitBuilder({
   // a new object each time, so asking always renders and never waits for a later edit
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [keyed, setKeyed] = useState(() => keyGates(operations, null));
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncement] = useState(SILENT);
+  const [heard, setHeard] = useState({ circuit, announcement });
+  const announce = useCallback((text: string) => setAnnouncement({ text }), []);
+  // an edit from here arrives together with its message; any other edit makes the last message old.
+  if (heard.circuit !== circuit || heard.announcement !== announcement) {
+    setHeard({ circuit, announcement });
+    if (heard.circuit !== circuit && heard.announcement === announcement) setAnnouncement(SILENT);
+  }
 
   const full = operations.length >= MAX_OPERATIONS;
   const blocked = useCallback((name: GateName): string | null => {
@@ -79,7 +89,7 @@ export default function CircuitBuilder({
   if (armed !== placing) {
     setArmed(null);
     setSlot(null);
-    setAnnouncement('Placement canceled.');
+    announce('Placement canceled.');
   }
   const gates = keyed.operations === operations ? keyed : keyGates(operations, keyed);
   if (gates !== keyed) setKeyed(gates);
@@ -91,8 +101,8 @@ export default function CircuitBuilder({
   const putBack = useCallback((name: GateName) => {
     focusInside(`[data-gate="${name}"]`);
     disarm();
-    setAnnouncement('Placement canceled.');
-  }, [disarm]);
+    announce('Placement canceled.');
+  }, [announce, disarm]);
 
   const insertAt = useCallback((name: GateName, { column, qubit }: Drop, scroll: boolean) => {
     const op = createGate(name, qubit, numQubits);
@@ -100,35 +110,35 @@ export default function CircuitBuilder({
     setFocusRequest({ index: column, scroll });
     onInsert(column, op);
     onSelect(column);
-    setAnnouncement(`${gateLabel(op)} added as step ${column + 1}.`);
-  }, [numQubits, onInsert, onSelect]);
+    announce(`${gateLabel(op)} added as step ${column + 1}.`);
+  }, [announce, numQubits, onInsert, onSelect]);
 
   const moveTo = useCallback((from: number, column: number, op: GateOp, scroll: boolean) => {
     if (column === from && op === operations[from]) {
-      setAnnouncement(`${gateLabel(op)} is still step ${from + 1}.`);
+      announce(`${gateLabel(op)} is still step ${from + 1}.`);
       return;
     }
     setFocusRequest({ index: column, scroll });
     onMove(from, gapForMove(from, column), op);
     onSelect(column);
-    setAnnouncement(`${gateLabel(op)} is now step ${column + 1}.`);
-  }, [onMove, onSelect, operations]);
+    announce(`${gateLabel(op)} is now step ${column + 1}.`);
+  }, [announce, onMove, onSelect, operations]);
 
   const removeAt = useCallback((index: number) => {
     setFocusRequest({ index: Math.min(index, operations.length - 2), scroll: true });
     onRemove(index);
-    setAnnouncement(`${gateLabel(operations[index])} removed.`);
-  }, [onRemove, operations]);
+    announce(`${gateLabel(operations[index])} removed.`);
+  }, [announce, onRemove, operations]);
 
   const { drag, begin } = useGateDrag({
     rootRef, scrollRef, circuit,
     onLift: useCallback(() => { disarm(); setDescribed(null); }, [disarm]),
     onCancel: useCallback((reason: CancelReason) =>
-      setAnnouncement(reason === 'edit' ? 'Drag canceled.' : 'Drag canceled. The circuit is unchanged.'), []),
+      announce(reason === 'edit' ? 'Drag canceled.' : 'Drag canceled. The circuit is unchanged.'), [announce]),
     onDrop: (source, drop) => {
       if (source.kind === 'palette') {
         if (drop) insertAt(source.name, drop, false);
-        else setAnnouncement(`${source.name} was dropped outside the circuit, so nothing changed.`);
+        else announce(`${source.name} was dropped outside the circuit, so nothing changed.`);
       } else if (drop) moveTo(source.index, drop.column, movedGate(circuit, source, drop.qubit), false);
       else removeAt(source.index);
     },
@@ -190,9 +200,9 @@ export default function CircuitBuilder({
     setArmed(name);
     setSlot(null);
     onSelect(null);
-    setAnnouncement(`${name} ready to place. Choose a position on the circuit, or press Escape to stop.`);
+    announce(`${name} ready to place. Choose a position on the circuit, or press Escape to stop.`);
     enterSlots.current = fromKeyboard;
-  }, [armed, onSelect, putBack]);
+  }, [announce, armed, onSelect, putBack]);
   // before the next key can arrive, so quick arrow presses are not lost
   useLayoutEffect(() => {
     if (placing !== null && enterSlots.current) focusInside('.cb-slot[tabindex="0"]');
@@ -321,7 +331,7 @@ export default function CircuitBuilder({
         <StepMarkers operations={operations} step={step} onStep={onStep} />
       </div>
     </div>
-    <p className="cb-announce" role="status">{announcement}</p>
+    <p className="cb-announce" role="status">{announcement.text}</p>
     {drag && <DragGhost op={landingGate ?? movedGate(circuit, drag.source, 0)}
       part={drag.source.kind === 'board' ? drag.source.part : 'target'} point={drag.point}
       removing={drag.source.kind === 'board' && drag.drop === null} inside={drag.drop !== null} />}

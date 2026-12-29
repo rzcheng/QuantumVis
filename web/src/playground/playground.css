@@ -100,6 +100,10 @@
   .pg-main .cb-palette { grid-column: 1; }
   .pg-main .cb-hint { grid-column: 2; height: 54px; margin: -5px 0 5px; line-height: 1.35; }
 }
+/* beside the buttons, a message keeps to their height even on two lines. */
+@media (min-width: 1280px) {
+  .pg-tools .wt-notice:not(:empty) { display: flex; align-items: center; height: 40px; line-height: 1.4; }
+}
 /* a toolbar message takes the place of the hint, so it never pushes the circuit down. */
 @supports (position-anchor: --pg-hint) {
   @media (max-width: 1279px) {

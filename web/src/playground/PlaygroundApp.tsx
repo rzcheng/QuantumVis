@@ -14,6 +14,7 @@ import { DEFAULT_START, readStart, type Start } from './workspace/initial';
 import { ShareMenu } from './workspace/ShareMenu';
 import { useFocusReturn } from './workspace/useFocusReturn';
 import { useMediaQuery } from './workspace/useMediaQuery';
+import { useTaskInView } from './workspace/useTaskInView';
 import { useUndoKeys, useWorkspace } from './workspace/useWorkspace';
 import './playground.css';
 
@@ -45,6 +46,8 @@ function Workspace({ start }: { start: Start }) {
   const closeLesson = useCallback(() => setLesson({ id: null, step: 0 }), []);
   useEffect(() => { lessonScroll.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [lesson]);
 
+  useTaskInView(lessonScroll, circuit, selected);
+
   const inspector = <GatePanel compact={selected !== null && (!twoColumns || lesson.id !== null)}>
     <GateInspector circuit={circuit} selected={selected} onChange={workspace.replace}
       onRemove={index => { hold(true); workspace.remove(index); }}
@@ -54,7 +57,7 @@ function Workspace({ start }: { start: Start }) {
   const main = <div className="pg-main" key="main">
     <h2 className="pg-hidden">Circuit</h2>
     <div className="pg-tools">
-      <WorkspaceToolbar circuit={circuit} canUndo={canUndo} canRedo={canRedo}
+      <WorkspaceToolbar circuit={circuit} canUndo={canUndo} canRedo={canRedo} travel={workspace.travel}
         onUndo={undo} onRedo={redo} onClear={workspace.clear}
         onQubits={workspace.setQubits} onLoad={load} />
       <ShareMenu circuit={circuit} step={playback.step} />

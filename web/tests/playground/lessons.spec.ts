@@ -564,3 +564,66 @@ test('the empty gate card gives its room to an open lesson and returns with a ga
   await page.keyboard.press('Escape');
   await expect(page.locator('.pg-side .gi')).toBeVisible();
 });
+
+// inside the part of the lesson that shows, with nothing drawn over the middle of either edge.
+const taskShows = (page: Page) => page.evaluate(() => ['.lp-task > p', '.lp-task .lp-primary'].every(selector => {
+  const element = document.querySelector(selector)!;
+  const box = element.getBoundingClientRect();
+  const x = box.left + 20;
+  return [box.top + 2, box.bottom - 2].every(y => element.contains(document.elementFromPoint(x, y)));
+}));
+
+async function dropOnBoard(page: Page, gate: string) {
+  await page.locator(`[data-gate="${gate}"]`).hover();
+  await page.mouse.down();
+  const field = (await page.locator('.cb-field').boundingBox())!;
+  await page.mouse.move(field.x + 40, field.y + 26, { steps: 4 });
+  await page.mouse.up();
+}
+
+for (const [width, height] of [[1280, 800], [1280, 900], [1440, 900]] as const) {
+  test(`a task and its check stay in view while gates are edited at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('playground/');
+    for (const lesson of LESSONS.filter(item => item.steps.some(step => step.task))) {
+      await openLesson(page, lesson.title);
+      for (const [index, step] of lesson.steps.entries()) {
+        if (!step.task) continue;
+        if (index > 0) await goToStep(page, step.title);
+        await page.locator('.lp-hint').scrollIntoViewIfNeeded();
+        await button(page, 'Check').scrollIntoViewIfNeeded();
+        await expect.poll(() => taskShows(page), step.id).toBe(true);
+        // rotations have the tallest card.
+        for (const gate of ['H', 'RX']) {
+          await dropOnBoard(page, gate);
+          await expect(page.locator('.pg-gate h3')).toContainText(gate);
+          await expect.poll(() => taskShows(page), `${step.id}, ${gate} added`).toBe(true);
+          await expect(gates(page).first()).toBeFocused();
+        }
+        await button(page, 'π/4').click();
+        await button(page, 'Show matrix').click();
+        await expect.poll(() => taskShows(page), `${step.id}, matrix open`).toBe(true);
+        // the answer is read without scrolling, and the next edit shows the task whole again.
+        await button(page, 'Check').click();
+        await expect(verdict(page).locator('p')).toBeInViewport({ ratio: 1 });
+        await button(page, 'π/2').click();
+        await expect.poll(() => taskShows(page), `${step.id}, edited after a check`).toBe(true);
+        await button(page, 'Hide matrix').click();
+        await button(page, 'Done').click();
+      }
+      await button(page, 'All lessons').click();
+    }
+  });
+}
+
+test('lesson text being read stays put when a gate is added', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('playground/');
+  await openLesson(page, 'GHZ states');
+  await goToStep(page, lessonOf('ghz').steps.find(step => step.task)!.title);
+  const top = async () => (await page.locator('.lp-step-title').boundingBox())!.y;
+  const before = await top();
+  await dropOnBoard(page, 'RX');
+  await expect(page.locator('.pg-side .gi')).toBeVisible();
+  expect(await top()).toBe(before);
+});

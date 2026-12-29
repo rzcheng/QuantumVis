@@ -1,15 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { describeChange } from '../model/changes';
 import { affectedByResize, circuitsEqual, setNumQubits } from '../model/circuit';
 import { PRESETS } from '../model/presets';
 import { MAX_QUBITS } from '../types';
 import type { Circuit } from '../types';
+import type { Travel } from '../workspace/editor';
 import './workspace-toolbar.css';
 
 interface WorkspaceToolbarProps {
   readonly circuit: Circuit;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly travel: Travel | null;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onClear: () => void;
@@ -79,30 +81,15 @@ function PresetMenu({ circuit, onLoad }: { circuit: Circuit; onLoad: (circuit: C
   </div>;
 }
 
-interface Travel {
-  readonly verb: 'Undid' | 'Redid';
-  readonly from: Circuit;
-}
-
-// speaks what undo and redo changed; the diagram already shows it to everyone else.
-function useTravelMessage(circuit: Circuit) {
-  const pending = useRef<Travel | null>(null);
-  const [message, setMessage] = useState({ id: 0, text: '' });
-  useEffect(() => {
-    const travel = pending.current;
-    pending.current = null;
-    const change = travel === null ? ''
-      : travel.verb === 'Undid' ? describeChange(circuit, travel.from) : describeChange(travel.from, circuit);
-    // a new id replaces the text node, so repeated words are spoken again.
-    setMessage(({ id }) => ({ id: id + 1, text: travel === null || change === '' ? '' : `${travel.verb}: ${change}.` }));
-  }, [circuit]);
-  return { message, travel: (verb: Travel['verb']) => { pending.current = { verb, from: circuit }; } };
+// speaks what undo and redo changed, from a button or a key; the diagram already shows it to everyone else.
+function travelMessage({ verb, from, to }: Travel): string {
+  return verb === 'undo' ? `Undid: ${describeChange(to, from)}.` : `Redid: ${describeChange(from, to)}.`;
 }
 
 export default function WorkspaceToolbar(props: WorkspaceToolbarProps) {
-  const { circuit, canUndo, canRedo, onUndo, onRedo, onClear, onQubits, onLoad } = props;
+  const { circuit, canUndo, canRedo, travel, onUndo, onRedo, onClear, onQubits, onLoad } = props;
   const [notice, setNotice] = useState<{ readonly text: string; readonly result: Circuit } | null>(null);
-  const { message, travel } = useTravelMessage(circuit);
+  const spoken = useMemo(() => (travel === null ? '' : travelMessage(travel)), [travel]);
   // dropped for good at the next edit, so a later circuit that happens to match cannot revive it.
   if (notice !== null && !circuitsEqual(notice.result, circuit)) setNotice(null);
 
@@ -138,11 +125,12 @@ export default function WorkspaceToolbar(props: WorkspaceToolbarProps) {
     <PresetMenu circuit={circuit} onLoad={load} />
     <QubitStepper value={circuit.numQubits} onQubits={resize} />
     <div className="wt-history">
-      <ActionButton text="Undo" blocked={!canUndo} onPress={() => { travel('Undid'); onUndo(); }} />
-      <ActionButton text="Redo" blocked={!canRedo} onPress={() => { travel('Redid'); onRedo(); }} />
+      <ActionButton text="Undo" blocked={!canUndo} onPress={onUndo} />
+      <ActionButton text="Redo" blocked={!canRedo} onPress={onRedo} />
       <ActionButton text="Clear" blocked={circuit.operations.length === 0} onPress={clear} />
     </div>
     <p className="wt-notice" role="status">{notice?.text}</p>
-    <p className="wt-live" role="status"><span key={message.id}>{message.text}</span></p>
+    {/* a new key replaces the text node, so repeated words are spoken again. */}
+    <p className="wt-live" role="status"><span key={travel?.count ?? 0}>{spoken}</span></p>
   </div>;
 }

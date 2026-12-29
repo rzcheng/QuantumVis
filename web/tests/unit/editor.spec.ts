@@ -66,3 +66,17 @@ test('a shared link sets the start, and a bad one falls back with a message', ()
     expect(start.linkError).toMatch(/link/);
   }
 });
+
+test('the last undo or redo is kept until another edit', () => {
+  const removed = run({ type: 'remove', index: 0 });
+  expect(removed.travel).toBeNull();
+  const undone = reduceEditor(removed, { type: 'undo' });
+  expect(undone.travel).toEqual({
+    verb: 'undo', from: removed.history.present, to: undone.history.present, count: 1,
+  });
+  // selecting a gate, or an undo with nothing left, changes no circuit.
+  expect(reduceEditor(undone, { type: 'select', index: 0 }).travel).toBe(undone.travel);
+  expect(reduceEditor(undone, { type: 'undo' }).travel).toBe(undone.travel);
+  expect(reduceEditor(undone, { type: 'redo' }).travel).toMatchObject({ verb: 'redo', count: 2 });
+  expect(reduceEditor(undone, { type: 'clear' }).travel).toBeNull();
+});
