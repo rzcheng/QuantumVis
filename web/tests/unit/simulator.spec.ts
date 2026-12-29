@@ -317,7 +317,9 @@ test('zeros are positive, so a negative real amplitude has phase π', () => {
   expect(Math.atan2(minus.imag[1], minus.real[1])).toBe(Math.PI);
   const both = runCircuit(circuit(2, gate('X', 0), gate('X', 1), controlled('CZ', 0, 1)));
   expect(Math.atan2(both.imag[3], both.real[3])).toBe(Math.PI);
-  for (const state of [minus, both]) {
+  // cz on |00> negates an amplitude that is exactly zero.
+  const untouched = applyGate(zeroState(2), controlled('CZ', 0, 1));
+  for (const state of [minus, both, untouched]) {
     expect([...state.real, ...state.imag].some(value => Object.is(value, -0))).toBe(false);
   }
 });
