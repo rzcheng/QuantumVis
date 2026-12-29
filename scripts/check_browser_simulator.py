@@ -28,7 +28,10 @@ SCHEMA_VERSION = 1
 ATOL = 1e-12
 # the page shows no phase below this magnitude, and calls a qubit entangled below this length.
 ZERO_MAGNITUDE = 1e-12
-ENTANGLED_BELOW = 1 - 1e-9
+ENTANGLED_BELOW = 1 - 1e-12
+# either label is right this close to the margin. rounding moves a length by about 1e-14, and
+# length 1 itself must stay outside, so that product states are checked.
+LENGTH_ROUNDING = 1e-13
 SHOWN_PROBLEMS = 20
 
 UNSIGNED = r"\d+\.\d{6}"
@@ -185,12 +188,11 @@ def check_bloch(report: Report, where: str, labels: list, expected: np.ndarray) 
         for axis, text, value in zip("xyz", match.groups()[1:4], vector, strict=True):
             check_shown(report, place, f"bloch {axis}", text, value, 3)
         if match[5] == ">0.999":
-            if not 0.9995 - ATOL <= length <= ENTANGLED_BELOW + 10 * ATOL:
+            if not 0.9995 - ATOL <= length <= ENTANGLED_BELOW + LENGTH_ROUNDING:
                 report.fail(place, f"page shows length >0.999, cpu {length:.12g}")
         else:
             check_shown(report, place, "bloch length", match[5], length, 3)
-        # the squared components can move the length by a few ATOL either way.
-        if abs(length - ENTANGLED_BELOW) > 10 * ATOL:
+        if abs(length - ENTANGLED_BELOW) > LENGTH_ROUNDING:
             if (match[6] is not None) != (length < ENTANGLED_BELOW):
                 report.fail(place, f"wrong entangled label for length {length:.12g}")
 

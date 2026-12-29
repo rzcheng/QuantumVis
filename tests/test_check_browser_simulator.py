@@ -8,7 +8,13 @@ import numpy as np
 import pytest
 
 from quantumvis import Circuit, CPUSimulator, Gate
-from scripts.check_browser_simulator import check_document, main
+from scripts.check_browser_simulator import (
+    Report,
+    bloch_vector,
+    check_bloch,
+    check_document,
+    main,
+)
 
 from .oracle import dense_operator
 
@@ -355,6 +361,39 @@ def test_entangled_page_values():
     rows = case["states"][1]["rows"]
     rows[1][1:], rows[2][1:] = rows[2][1:], rows[1][1:]
     assert problems(document, cases=1, states=3)
+
+
+def bloch_problems(circuit, ending):
+    """check correct components followed by `ending`, the shown length and entangled label."""
+    state = CPUSimulator().run(circuit).amplitudes
+    labels = []
+    for qubit in range(circuit.num_qubits):
+        x, y, z = (f"{value:.3f}".replace("-", "−") for value in bloch_vector(state, qubit))
+        labels.append(f"Bloch sphere for q{qubit}: x {x}, y {y}, z {z}, length {ending}")
+    report = Report()
+    check_bloch(report, "test", labels, state)
+    return report.problems
+
+
+# the length is 1 - angle**2 / 2, so these fall short of 1 by 8e-10 and 2e-12.
+@pytest.mark.parametrize("angle", [4e-5, 2e-6])
+def test_weak_entanglement_needs_the_entangled_label(angle):
+    circuit = Circuit(2).add(Gate("RY", 0, angle=angle)).add(Gate("CX", 1, control=0))
+    assert bloch_problems(circuit, ">0.999, entangled") == []
+    assert len(bloch_problems(circuit, "1.000")) == 2
+
+
+def test_product_states_reject_the_entangled_label():
+    rng = np.random.default_rng(7)
+    rotated = Circuit(3)
+    for _ in range(128):
+        name, target = str(rng.choice(["RX", "RY", "RZ"])), int(rng.integers(3))
+        rotated.add(Gate(name, target, angle=float(rng.uniform(-12, 12))))
+    for circuit in (Circuit(3), rotated):
+        assert bloch_problems(circuit, "1.000") == []
+        assert len(bloch_problems(circuit, "1.000, entangled")) == 3
+        # the length and the label are both wrong here.
+        assert len(bloch_problems(circuit, ">0.999, entangled")) == 6
 
 
 def test_comparison_uses_the_cpu_backend(monkeypatch):
