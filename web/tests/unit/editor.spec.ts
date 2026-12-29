@@ -35,6 +35,27 @@ test('undo keeps an edited gate selected but drops a selection that no longer fi
   expect(run({ type: 'select', index: 9 }).selected).toBeNull();
 });
 
+test('undo and redo keep the moved gate selected among gates of the same name', () => {
+  const rx = (target: number, angle: number) => ({ ...createGate('RX', target, 3), angle });
+  const operations = [rx(0, 0.1), rx(1, 0.2), rx(2, 0.3), rx(0, 0.4)];
+  const angleAt = ({ history, selected }: EditorState) => (selected === null ? null : history.present.operations[selected].angle);
+  for (const from of [0, 1, 2, 3]) for (const to of [0, 1, 2, 3, 4]) for (const target of [0, 1]) {
+    const op = { ...operations[from], target };
+    const start = createEditor({ numQubits: 3, operations });
+    const moved = reduceEditor(start, { type: 'move', from, to, op });
+    if (moved.history === start.history) continue;
+    const undone = reduceEditor(moved, { type: 'undo' });
+    expect(undone.selected).toBe(from);
+    expect(angleAt(undone)).toBe(op.angle);
+    expect(reduceEditor(undone, { type: 'redo' }).selected).toBe(moved.selected);
+    // any other selected gate is followed too.
+    for (const index of [0, 1, 2, 3]) {
+      const other = reduceEditor(moved, { type: 'select', index });
+      expect(angleAt(reduceEditor(other, { type: 'undo' }))).toBe(angleAt(other));
+    }
+  }
+});
+
 test('a shared link sets the start, and a bad one falls back with a message', () => {
   const base = 'https://example.org/QuantumVis/playground/';
   expect(readStart(base)).toBe(DEFAULT_START);

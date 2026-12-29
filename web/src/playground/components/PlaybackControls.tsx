@@ -64,13 +64,17 @@ function Scrubber({ playback, valueText }: { playback: Playback; valueText: stri
   </div>;
 }
 
-function FrameNote({ reducedMotion }: { reducedMotion: boolean }): ReactNode {
+export function FrameNote({ reducedMotion }: { reducedMotion: boolean }): ReactNode {
   if (reducedMotion) return <>Reduced motion is on: playback moves from step to step with no frames in between.</>;
-  return <>Frames between steps are fractional gates <span className="pc-power">U<sup>t</sup></span> computed
-    in the browser, not recorded data.</>;
+  return <>Between steps: fractional gates <span className="pc-power">U<sup>t</sup></span>, not covered by the CPU
+    check.</>;
 }
 
-export default function PlaybackControls({ playback, circuit }: { playback: Playback; circuit: Circuit }) {
+export default function PlaybackControls({ playback, circuit, note = true }: {
+  playback: Playback; circuit: Circuit;
+  // off where this bar stays pinned over a small screen; the page then shows the note elsewhere.
+  note?: boolean;
+}) {
   const { step, last, playing, transition, speed, reducedMotion } = playback;
   const noteId = useId();
   const { count, detail } = describe(playback, circuit);
@@ -117,7 +121,7 @@ export default function PlaybackControls({ playback, circuit }: { playback: Play
     run();
   };
 
-  return <section className="pc" aria-label="Playback" aria-describedby={noteId} tabIndex={-1} onKeyDown={onKeyDown}>
+  return <section className="pc" aria-label="Playback" aria-describedby={note ? noteId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
     <div className="pc-layout">
       <p className="pc-status">
         <span className="pc-count">{count}</span>
@@ -143,7 +147,7 @@ export default function PlaybackControls({ playback, circuit }: { playback: Play
           </select>
         </label>
       </div>
-      <p className="pc-note" id={noteId}><FrameNote reducedMotion={reducedMotion} /></p>
+      {note && <p className="pc-note" id={noteId}><FrameNote reducedMotion={reducedMotion} /></p>}
     </div>
   </section>;
 }

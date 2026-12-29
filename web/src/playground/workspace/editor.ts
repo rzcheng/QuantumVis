@@ -22,10 +22,27 @@ export function createEditor(circuit: Circuit): EditorState {
   return { history: createHistory(circuit), selected: null };
 }
 
-// a selection survives only when it still points at the same kind of gate.
-function keptSelection(before: Circuit, after: Circuit, selected: number | null): number | null {
-  if (selected === null || before.operations.length !== after.operations.length) return null;
-  return before.operations[selected]?.name === after.operations[selected]?.name ? selected : null;
+function sameGate(a: GateOp, b: GateOp): boolean {
+  return a.name === b.name && a.target === b.target && a.control === b.control && Object.is(a.angle, b.angle);
+}
+
+// one history step changes a gate in place or moves it. the selection follows that gate, or is dropped.
+export function keptSelection(before: Circuit, after: Circuit, selected: number | null): number | null {
+  const [old, now] = [before.operations, after.operations];
+  if (selected === null || old.length !== now.length) return null;
+  const changed = old.flatMap((op, index) => (sameGate(op, now[index]) ? [] : [index]));
+  const first = changed[0];
+  const last = changed[changed.length - 1];
+  if (first === undefined || selected < first || selected > last) return selected;
+  if (first === last) return old[first].name === now[first].name ? selected : null;
+  // a move shifts every other gate in the changed range by one place.
+  const shifted = (offset: 1 | -1) => old.slice(first, last + 1).every((op, position) => {
+    const to = first + position + offset;
+    return to < first || to > last || sameGate(op, now[to]);
+  });
+  if (shifted(-1) && old[first].name === now[last].name) return selected === first ? last : selected - 1;
+  if (shifted(1) && old[last].name === now[first].name) return selected === last ? first : selected + 1;
+  return null;
 }
 
 function withHistory(state: EditorState, history: History): EditorState {

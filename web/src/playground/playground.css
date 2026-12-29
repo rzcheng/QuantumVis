@@ -14,10 +14,37 @@
 .pg-crash h2 { font-size: 19px; }
 
 .pg-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
-.pg-main { min-width: 0; }
+.pg-main { position: relative; min-width: 0; }
 .pg-tools { display: flex; align-items: flex-start; gap: 10px 12px; margin-bottom: 12px; }
 .pg-tools .wt { flex: 1; min-width: 0; }
-.pg-main > .gi { margin-top: 14px; }
+.pg-main > .pg-gate { margin-top: 14px; }
+/* one dense card: title and buttons in one row, target beside angle, matrix on request. */
+.pg-gate[data-matrix="false"] .gi-action { display: none; }
+.pg-gate-compact .gi { padding: 12px 14px; border-radius: 5px 5px 0 0; }
+.pg-gate-compact .gi-header { flex-wrap: nowrap; padding-bottom: 12px; }
+.pg-gate-compact .gi-header > :first-child { min-width: 0; }
+.pg-gate-compact .gi-header h3 { font-size: 15px; }
+.pg-gate-compact .gi-buttons { flex: none; }
+.pg-gate-compact .gi-body { gap: 16px; padding-top: 10px; }
+.pg-gate-compact .gi-fields { gap: 10px; }
+.pg-gate-compact .gi-fields:has(.gi-angle) { grid-template-columns: 72px minmax(0, 1fr); gap: 10px 12px; }
+.pg-gate-compact .gi-angle { display: contents; }
+.pg-gate-compact .gi-angle-text { grid-template-columns: minmax(0, 134px) minmax(0, 1fr); gap: 6px 8px; align-content: start; }
+.pg-gate-compact .gi-angle-text input { padding-inline: 8px; }
+.pg-gate-compact .gi-angle .gi-note { font-size: 12px; line-height: 1.4; }
+.pg-gate-compact .gi-angle .gi-note span { white-space: normal; overflow-wrap: anywhere; }
+.pg-gate-compact :is(.gi-slider, .gi-common) { grid-column: 1 / -1; }
+.pg-gate-more { width: 100%; font-size: 14px; color: var(--accent); border-color: var(--border); border-top: 0; border-radius: 0 0 5px 5px; }
+.pg-gate-more:focus-visible { outline-offset: -2px; }
+@container (min-width: 620px) {
+  .pg-gate[data-matrix="false"] .gi-body { grid-template-columns: minmax(0, 1fr); }
+  .pg-gate[data-matrix="false"] .gi-fields:has(.gi-angle) { grid-template-columns: 84px 290px minmax(0, 1fr); }
+  .pg-gate[data-matrix="false"] .gi-slider { grid-column: 3; align-self: end; }
+  .pg-gate-compact .gi-action { padding-left: 24px; }
+}
+/* shown only on focus, over the free end of the step row. */
+.pg-jump { position: absolute; right: 8px; z-index: 9; transform: translateY(-44px); font-size: 14px; border-color: var(--accent); }
+.pg-jump:not(:focus) { width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 
 .pg-share { position: relative; flex: none; }
 .pg-share > button { font-size: 14px; }
@@ -27,29 +54,44 @@
 
 /* stays on screen while the views below it scroll past. */
 .pg-playback { position: sticky; top: 0; z-index: 8; padding: 10px 0 8px; background: #141719; }
+/* focused controls stop below the pinned bar, which is not pinned where it would fill a short window. */
+.pg-views :is(button, input, [tabindex]) { scroll-margin-top: 160px; }
+@media (max-height: 560px) {
+  .pg-playback { position: static; }
+  .pg-views :is(button, input, [tabindex]) { scroll-margin-top: 12px; }
+}
+.pg-views { container: pg-views / inline-size; }
 .pg-state { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
+.pg-note { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 
 .pg-amplitudes { min-width: 0; padding: 14px 18px 16px; }
 .pg-amplitudes .av-chart { --av-height: 164px; }
 
 .pg-lessons { min-width: 0; scroll-margin-top: 16px; }
 
-@media (min-width: 760px) {
-  .pg-state { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pg-state[data-qubits="3"] { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
-  .pg-state:is([data-qubits="5"], [data-qubits="6"]) { grid-template-columns: minmax(0, 1fr); }
+/* three spheres in a row, and five or six, need the full width to stay large. */
+@container pg-views (min-width: 660px) {
+  .pg-state[data-qubits="1"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pg-state:is([data-qubits="2"], [data-qubits="4"]) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+}
+@container bs-panel (min-width: 640px) and (max-width: 1199px) {
+  .pg-state:is([data-qubits="5"], [data-qubits="6"]) .bs-grid { --bs-columns: 3; }
 }
 @media (min-width: 1100px) {
   .pg-workspace { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
   .pg-main { grid-area: 1 / 1; }
   .pg-side { grid-area: 1 / 2; min-width: 0; }
-  .pg-side > .gi { margin-top: 16px; }
+  .pg-side > .pg-gate { margin-top: 16px; }
+  /* an open lesson gets the room of the empty card. */
+  .pg-side:has(.lp-open) > .pg-gate:has(.gi-empty) { display: none; }
 }
 /* the lesson scrolls by itself, so gate details can open below it without moving the text. */
 @media (min-width: 1100px) and (min-height: 700px) {
-  .pg-side { position: sticky; top: 12px; max-height: calc(100vh - 128px); display: flex; flex-direction: column; }
-  .pg-lessons { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
-  .pg-side > .gi { flex: none; max-height: 56%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
+  .pg-side { position: sticky; top: 12px; max-height: calc(100vh - 140px); display: flex; flex-direction: column; }
+  /* the padding leaves room for focus outlines at the clipped edges. */
+  .pg-lessons { flex: 0 1 auto; min-height: 0; margin: -7px; padding: 7px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
+  .pg-lessons .lp-nav { bottom: -7px; }
+  .pg-side > .pg-gate { flex: none; max-height: calc((100vh - 140px) * 0.56); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
 }
 /* the hint moves beside the palette, which leaves more height for the state views. */
 @media (min-width: 1240px) {
@@ -58,13 +100,22 @@
   .pg-main .cb-palette { grid-column: 1; }
   .pg-main .cb-hint { grid-column: 2; height: 54px; margin: -5px 0 5px; line-height: 1.35; }
 }
+/* a toolbar message takes the place of the hint, so it never pushes the circuit down. */
+@supports (position-anchor: --pg-hint) {
+  @media (max-width: 1279px) {
+    .pg-main .cb-hint { anchor-name: --pg-hint; }
+    .pg-tools .wt { position: static; }
+    .pg-tools .wt-notice:not(:empty) { position: absolute; position-anchor: --pg-hint; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); z-index: 1; display: flex; align-items: center; background: #141719; font-size: 13px; line-height: 1.4; }
+    .pg-main:has(.cb-armed, .cb-dragging, .cb-chip:hover, .cb-chip:focus-visible) .wt-notice { opacity: 0; pointer-events: none; }
+  }
+}
 @media (min-width: 1500px) {
   .pg-workspace { grid-template-columns: minmax(0, 1fr) 390px; gap: 40px; }
 }
 @media (max-width: 650px) {
   .pg-page > header { padding: 14px 0; }
   /* the toolbar groups and the share button wrap together. */
-  .pg-tools { position: relative; flex-wrap: wrap; justify-content: space-between; }
+  .pg-tools { flex-wrap: wrap; justify-content: space-between; }
   .pg-tools .wt { display: contents; }
   .pg-tools .wt-history { flex: 1; width: auto; }
   .pg-tools .wt-notice:not(:empty) { order: 1; flex-basis: 100%; }
