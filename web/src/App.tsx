@@ -5,6 +5,8 @@ import KernelMapping from './components/KernelMapping';
 import { fetchRecorded, parseBenchmark, parseCircuits, REPOSITORY, SOURCE } from './data';
 import type { BenchmarkData, CircuitData } from './types';
 
+const PLAYGROUND = `${import.meta.env.BASE_URL}playground/`;
+
 function useRecorded<T>(filename: string, parse: (value: unknown) => T) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState('');
@@ -34,6 +36,7 @@ export default function App() {
       <a className="wordmark" href="#main">QuantumVis</a>
       <nav aria-label="Page sections">
         <a href="#circuit">Circuit</a><a href="#kernel">Kernel</a><a href="#benchmarks">Benchmarks</a>
+        <a href={PLAYGROUND}>Playground</a>
         <a href={REPOSITORY}>GitHub ↗</a>
       </nav>
     </header>
@@ -43,6 +46,8 @@ export default function App() {
         <p>A NumPy reference for quantum state-vector simulation. The Triton work maps single-qubit gates to disjoint amplitude pairs.</p>
         <p className="status-line">CPU reference implemented · NVIDIA device measurements pending</p>
         <p className="browser-note">An interactive view of exported results. All circuit states were precomputed on the CPU.</p>
+        <p className="playground-link"><a href={PLAYGROUND}>Open the quantum playground</a>
+          <span>Build your own circuits there and simulate them in your browser.</span></p>
       </div>
       <section id="circuit" aria-labelledby="circuit-title">
         <div className="section-heading"><span className="section-number">01</span><h2 id="circuit-title">Circuit explorer</h2></div>

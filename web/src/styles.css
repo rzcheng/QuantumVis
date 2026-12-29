@@ -37,6 +37,8 @@ nav a { color: var(--muted); text-decoration: none; padding: 5px 0; }
 .status-line { color: var(--accent); font-size: 14px; }
 .browser-note, .muted, .bit-order, .section-note { color: var(--muted); }
 .browser-note { font-size: 14px; }
+.playground-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; font-size: 14px; color: var(--muted); }
+.playground-link a { padding: 9px 16px; border: 1px solid var(--accent); border-radius: 4px; background: #23332f; font-size: 15px; text-decoration: none; }
 section { margin-top: 48px; scroll-margin-top: 20px; }
 .section-heading { display: flex; align-items: baseline; gap: 14px; border-top: 1px solid var(--border); padding-top: 21px; margin-bottom: 22px; }
 .section-number { font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
