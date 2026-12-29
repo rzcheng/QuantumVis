@@ -1,0 +1,72 @@
+/* page layout only; each component keeps its own rules. */
+.pg-page { max-width: 1520px; }
+.pg-page > header { padding: 12px 0; }
+.pg-page > footer { margin-top: 40px; }
+:where(.pg-page) section { margin-top: 0; }
+.pg-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.pg-intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 24px; margin: 12px 0; }
+.pg-intro h1 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
+.pg-intro p { margin: 0; color: var(--muted); font-size: 14px; }
+.pg-link-error { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
+.pg-link-error p { margin: 0; }
+.pg-link-error button { flex: none; }
+.pg-crash h2 { font-size: 19px; }
+
+.pg-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.pg-main { min-width: 0; }
+.pg-tools { display: flex; align-items: flex-start; gap: 10px 12px; margin-bottom: 12px; }
+.pg-tools .wt { flex: 1; min-width: 0; }
+.pg-main > .gi { margin-top: 14px; }
+
+.pg-share { position: relative; flex: none; }
+.pg-share > button { font-size: 14px; }
+.pg-share > button[aria-expanded="true"] { border-color: var(--accent); }
+.pg-backdrop { position: fixed; inset: 0; z-index: 20; }
+.pg-popover { position: absolute; z-index: 21; top: 48px; right: 0; width: min(420px, calc(100vw - 32px)); padding: 14px 16px; background: var(--surface); border: 1px solid #657179; border-radius: 5px; box-shadow: 0 10px 28px rgb(0 0 0 / 45%); }
+
+/* stays on screen while the views below it scroll past. */
+.pg-playback { position: sticky; top: 0; z-index: 8; padding: 10px 0 8px; background: #141719; }
+.pg-state { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
+
+.pg-amplitudes { min-width: 0; padding: 14px 18px 16px; }
+.pg-amplitudes .av-chart { --av-height: 164px; }
+
+.pg-lessons { min-width: 0; scroll-margin-top: 16px; }
+
+@media (min-width: 760px) {
+  .pg-state { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pg-state[data-qubits="3"] { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .pg-state:is([data-qubits="5"], [data-qubits="6"]) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1100px) {
+  .pg-workspace { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+  .pg-main { grid-area: 1 / 1; }
+  .pg-side { grid-area: 1 / 2; min-width: 0; }
+  .pg-side > .gi { margin-top: 16px; }
+}
+/* the lesson scrolls by itself, so gate details can open below it without moving the text. */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .pg-side { position: sticky; top: 12px; max-height: calc(100vh - 128px); display: flex; flex-direction: column; }
+  .pg-lessons { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
+  .pg-side > .gi { flex: none; max-height: 56%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #56626a transparent; }
+}
+/* the hint moves beside the palette, which leaves more height for the state views. */
+@media (min-width: 1240px) {
+  .pg-main .cb { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; }
+  .pg-main .cb > * { grid-column: 1 / -1; }
+  .pg-main .cb-palette { grid-column: 1; }
+  .pg-main .cb-hint { grid-column: 2; height: 54px; margin: -5px 0 5px; line-height: 1.35; }
+}
+@media (min-width: 1500px) {
+  .pg-workspace { grid-template-columns: minmax(0, 1fr) 390px; gap: 40px; }
+}
+@media (max-width: 650px) {
+  .pg-page > header { padding: 14px 0; }
+  /* the toolbar groups and the share button wrap together. */
+  .pg-tools { position: relative; flex-wrap: wrap; justify-content: space-between; }
+  .pg-tools .wt { display: contents; }
+  .pg-tools .wt-history { flex: 1; width: auto; }
+  .pg-tools .wt-notice:not(:empty) { order: 1; flex-basis: 100%; }
+  .pg-share > button { min-width: 72px; }
+}
