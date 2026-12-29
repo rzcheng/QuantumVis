@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test": "playwright test"
+    "test:unit": "playwright test -c playwright.unit.config.ts",
+    "test:e2e": "playwright test",
+    "test": "npm run test:unit && npm run test:e2e --"
   },
   "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" },
   "devDependencies": {
