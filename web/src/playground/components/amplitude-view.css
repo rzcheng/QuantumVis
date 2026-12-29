@@ -1,0 +1,119 @@
+.av-view { container-type: inline-size; min-width: 0; margin-top: 0; }
+.av-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.av-scale { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.av-scale legend { float: left; padding: 0; font-size: 14px; color: var(--muted); }
+.av-scale > div { display: flex; }
+.av-scale label { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid #657179; font-size: 14px; cursor: pointer; }
+.av-scale label:first-child { border-radius: 4px 0 0 4px; }
+.av-scale label:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+.av-scale label:hover { border-color: var(--accent); z-index: 1; }
+.av-scale label .mono { color: var(--muted); font-size: 13px; }
+.av-scale .av-checked { background: #23332f; border-color: var(--accent); z-index: 1; }
+.av-scale input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.av-scale label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 2; }
+
+.av-caption { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+.av-chart { --av-height: 208px; --av-min: 34px; --av-dial: 30px; display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 16px; }
+.av-axis { position: relative; height: var(--av-height); margin-top: 10px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
+.av-axis span { position: absolute; right: 8px; transform: translateY(50%); line-height: 1; }
+.av-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #657179 transparent; }
+.av-columns {
+  position: relative; display: grid; justify-content: center; min-width: min-content; padding-top: 10px;
+  grid-template-columns: repeat(var(--av-count), minmax(var(--av-min), 112px));
+  /* gridlines at every 0.25, drawn once behind the bars. */
+  background: linear-gradient(#87929a, #87929a) 0 calc(9px + var(--av-height)) / 100% 1px no-repeat, repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px calc(var(--av-height) / 4)) 0 10px / 100% calc(var(--av-height) - 1px) no-repeat;
+}
+.av-columns:focus-visible { outline: none; }
+.av-column { display: flex; flex-direction: column; align-items: center; min-width: 0; padding-bottom: 6px; border-radius: 3px; cursor: pointer; }
+.av-plot { width: 100%; height: var(--av-height); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1px; }
+.av-bar { width: calc(100% - 4px); max-width: 44px; border-radius: 2px 2px 0 0; }
+.av-phasor { width: calc(100% - 2px); max-width: var(--av-dial); height: var(--av-dial); margin-top: 7px; flex-shrink: 0; }
+.av-ring { fill: none; stroke: #6d7a82; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.av-hand { stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.av-undefined { stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.av-bits { margin-top: 5px; font: 13px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
+.av-active { background: rgb(131 197 186 / 13%); }
+.av-active .av-bits { color: #e4e8e9; }
+.av-columns:focus-visible .av-active { outline: 2px solid var(--accent); outline-offset: -2px; }
+.av-n16 { --av-dial: 24px; }
+.av-n32, .av-n64 { --av-min: 18px; --av-dial: 20px; }
+.av-n32 .av-bits, .av-n64 .av-bits { writing-mode: vertical-rl; font-size: 12px; }
+.av-n64 .av-bar { width: calc(100% - 3px); }
+.av-order { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.av-scroll-hint { display: none; }
+
+.av-readout { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px 28px; align-items: center; margin-top: 18px; padding: 16px 0; border-block: 1px solid var(--border); }
+.av-wheel { width: 140px; display: block; overflow: visible; }
+.av-wheel text { fill: var(--muted); font-size: 13px; }
+.av-wheel-arc { fill: none; stroke-width: 7; }
+.av-wheel-hand { stroke: #e4e8e9; stroke-width: 2; stroke-linecap: round; }
+.av-wheel-hub { fill: #e4e8e9; }
+.av-picker { display: flex; align-items: center; gap: 12px; }
+.av-picker strong { min-width: 9ch; text-align: center; font-size: 17px; font-weight: 500; }
+.av-picker button { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+.av-picker svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.av-values { display: grid; grid-template-columns: 23ch repeat(3, minmax(0, 11ch)); gap: 10px 24px; margin: 14px 0 0; font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.av-values dt { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.av-values dd { margin: 2px 0 0; white-space: nowrap; }
+
+.av-table-toggle { margin-top: 16px; font-size: 14px; }
+.av-table-panel { margin-top: 14px; }
+.av-table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; font-size: 14px; }
+.av-table-tools label { display: flex; align-items: center; gap: 9px; min-height: 40px; cursor: pointer; }
+.av-table-tools input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.av-table-tools span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.av-table-scroll { overflow: auto; max-width: 700px; }
+.av-table-long { max-height: 420px; border-bottom: 1px solid var(--border); }
+.av-table { width: 100%; border-collapse: separate; border-spacing: 0; font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.av-table th, .av-table td { padding: 7px 12px; text-align: right; font-weight: 400; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.av-table th:first-child { text-align: left; padding-left: 2px; }
+.av-table thead th { position: sticky; top: 0; z-index: 1; background: var(--av-table-ground, var(--surface)); color: var(--muted); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.av-table tfoot th, .av-table tfoot td { border-bottom: 0; }
+.av-table tfoot th { color: var(--muted); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.av-phase-cell { display: inline-flex; align-items: center; gap: 8px; }
+.av-phase-cell i { width: 8px; height: 8px; border-radius: 2px; }
+.av-note { font-size: 13px; color: var(--muted); max-width: 640px; }
+
+/* widths at which count × minimum column width stops fitting beside the axis. */
+@container (max-width: 1189px) { .av-order-64 .av-scroll-hint { display: inline; } }
+@container (max-width: 613px) { .av-order-32 .av-scroll-hint { display: inline; } }
+
+@container (max-width: 640px) {
+  .av-n16 { --av-min: 18px; --av-dial: 20px; }
+  .av-n16 .av-bits { writing-mode: vertical-rl; font-size: 12px; }
+  .av-readout { gap: 12px 20px; }
+  .av-values { grid-template-columns: minmax(0, 1fr); gap: 5px; margin-top: 10px; }
+  .av-values > div { display: flex; justify-content: space-between; gap: 12px; }
+  .av-values dt { font-size: 13px; }
+  .av-values dd { margin: 0; }
+}
+@container (max-width: 480px) {
+  .av-chart { --av-height: 180px; grid-template-columns: 34px minmax(0, 1fr); }
+  .av-scale label { padding: 0 11px; }
+  .av-readout { grid-template-columns: 104px minmax(0, 1fr); gap: 6px 14px; }
+  .av-wheel { width: 104px; grid-row: 1; }
+  .av-wheel text { font-size: 16px; }
+  .av-detail { display: contents; }
+  .av-picker { justify-content: center; }
+  .av-values { grid-column: 1 / -1; }
+  .av-table { font-size: 12px; }
+  .av-table th, .av-table td { padding: 7px 5px; }
+  .av-table .av-complex span { display: block; }
+  .av-table thead th, .av-table tfoot th { font-size: 12px; }
+  .av-table th:first-child { padding-left: 0; }
+}
+@container (max-width: 330px) {
+  .av-chart { --av-min: 27px; }
+  .av-n16 { --av-min: 15px; }
+  .av-n32, .av-n64 { --av-min: 18px; }
+  .av-table { font-size: 11px; }
+  .av-table th, .av-table td { padding-inline: 4px; }
+  .av-phase-cell { gap: 5px; }
+  .av-picker { gap: 4px; }
+  .av-picker strong { min-width: 8.5ch; font-size: 15px; }
+}
+@media (forced-colors: active) {
+  .av-bar, .av-phase-cell i, .av-wheel-arc { forced-color-adjust: none; }
+  .av-active { outline: 1px solid Highlight; outline-offset: -1px; }
+}
