@@ -7,7 +7,8 @@ records changed after it. The playground page is new; the recorded page gained o
 links to it. This branch is not merged or deployed. No NVIDIA run took place, and
 nothing here is a timing or performance result.
 
-All commands ran as written, with the default configuration and no extra flags.
+The npm commands used the default configurations and no extra flags. Only environment
+variables were set: the preview port, the Python interpreter, and the seed.
 
 | Check | Result |
 | --- | --- |
