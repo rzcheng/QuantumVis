@@ -680,6 +680,17 @@ test.describe('keyboard focus', () => {
     }
   });
 
+  test('arming a gate from the keyboard moves focus before the next frame', async ({ page }) => {
+    await open(page, '1.2.X0');
+    const label = await chip(page, 'H').evaluate(async node => {
+      // a click without a pointer is what Enter sends.
+      (node as HTMLElement).click();
+      await Promise.resolve();
+      return document.activeElement?.getAttribute('aria-label');
+    });
+    expect(label).toBe('Place H on q0 as step 2');
+  });
+
   test('moving past an identical gate keeps going', async ({ page }) => {
     await open(page, '1.1.H0_H0_X0');
     await gate(page, 0).focus();

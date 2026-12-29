@@ -57,6 +57,7 @@ export default function CircuitBuilder({
   const focusedElement = useRef<HTMLElement | null>(null);
   const lastArmed = useRef<GateName>('X');
   const lastQubit = useRef(0);
+  const enterSlots = useRef(false);
   const [armed, setArmed] = useState<GateName | null>(null);
   const [slot, setSlot] = useState<Drop | null>(null);
   const [described, setDescribed] = useState<GateName | null>(null);
@@ -190,8 +191,13 @@ export default function CircuitBuilder({
     setSlot(null);
     onSelect(null);
     setAnnouncement(`${name} ready to place. Choose a position on the circuit, or press Escape to stop.`);
-    if (fromKeyboard) requestAnimationFrame(() => focusInside('.cb-slot[tabindex="0"]'));
+    enterSlots.current = fromKeyboard;
   }, [armed, onSelect, putBack]);
+  // before the next key can arrive, so quick arrow presses are not lost
+  useLayoutEffect(() => {
+    if (placing !== null && enterSlots.current) focusInside('.cb-slot[tabindex="0"]');
+    enterSlots.current = false;
+  }, [placing]);
 
   const pressGate = useCallback((event: PointerEvent<HTMLButtonElement>, index: number) => {
     const op = operations[index];
