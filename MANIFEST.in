@@ -4,3 +4,5 @@ recursive-include examples *.py
 recursive-include tests *.py
 recursive-include benchmarks *.py *.json
 recursive-include scripts *.py
+recursive-include web/public/data *.json
+include web/tests/fixtures/cpu-reference.json
