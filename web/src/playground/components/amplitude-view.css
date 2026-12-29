@@ -1,10 +1,11 @@
 .av-view { container-type: inline-size; min-width: 0; margin-top: 0; }
 .av-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.av-scale { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
-.av-scale legend { float: left; padding: 0; font-size: 14px; color: var(--muted); }
+.av-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.av-head h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.av-scale { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; }
 .av-scale > div { display: flex; }
-.av-scale label { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid #657179; font-size: 14px; cursor: pointer; }
+.av-scale label { position: relative; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px; border: 1px solid #657179; font-size: 14px; cursor: pointer; }
 .av-scale label:first-child { border-radius: 4px 0 0 4px; }
 .av-scale label:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
 .av-scale label:hover { border-color: var(--accent); z-index: 1; }
@@ -13,8 +14,8 @@
 .av-scale input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .av-scale label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 2; }
 
-.av-caption { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
-.av-chart { --av-height: 208px; --av-min: 34px; --av-dial: 30px; display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 16px; }
+.av-caption { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.av-chart { --av-height: 208px; --av-min: 34px; --av-dial: 30px; display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 10px; }
 .av-axis { position: relative; height: var(--av-height); margin-top: 10px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
 .av-axis span { position: absolute; right: 8px; transform: translateY(50%); line-height: 1; }
 .av-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #657179 transparent; }
@@ -88,9 +89,10 @@
   .av-values dt { font-size: 13px; }
   .av-values dd { margin: 0; }
 }
+/* the caption below still names the symbol. */
+@container (max-width: 370px) { .av-scale label .mono { display: none; } }
 @container (max-width: 480px) {
   .av-chart { --av-height: 180px; grid-template-columns: 34px minmax(0, 1fr); }
-  .av-scale label { padding: 0 11px; }
   .av-readout { grid-template-columns: 104px minmax(0, 1fr); gap: 6px 14px; }
   .av-wheel { width: 104px; grid-row: 1; }
   .av-wheel text { font-size: 16px; }

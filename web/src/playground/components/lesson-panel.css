@@ -8,7 +8,7 @@
 
 .lp-lessons { list-style: none; margin: 18px 0 0; padding: 0; display: grid; column-gap: 32px; }
 .lp-lessons li { border-top: 1px solid var(--border); }
-.lp-lessons button { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: start; gap: 4px 8px; width: 100%; height: 100%; padding: 16px 8px 18px; border: 0; border-radius: 0; background: none; text-align: left; }
+.lp-lessons button { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: start; gap: 4px 8px; width: 100%; height: 100%; padding: 12px 8px; border: 0; border-radius: 0; background: none; text-align: left; }
 .lp-lessons button:hover:not(:disabled) { background: var(--surface); }
 .lp-lessons button:focus-visible { outline-offset: -2px; }
 .lp-lessons .lp-number { padding-top: 3px; }

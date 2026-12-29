@@ -3,11 +3,12 @@
 .pc:focus-visible { outline: 2px solid var(--accent); }
 .pc p { margin: 0; }
 
+.pc-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pc-status { display: flex; align-items: baseline; white-space: pre; font-size: 15px; font-variant-numeric: tabular-nums; }
 .pc-count { font-weight: 600; }
 .pc-separator { color: var(--muted); }
 .pc-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pc-exponent { margin-left: auto; padding-left: 16px; color: var(--muted); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.pc-exponent { padding-left: 20px; color: var(--muted); font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .pc-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .pc-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; margin: 10px 0 8px; }
@@ -43,6 +44,12 @@
 .pc-power { white-space: nowrap; font-style: italic; }
 .pc-power sup { font-size: 0.8em; line-height: 0; }
 
+/* wide enough to put the note beside the status. */
+@container (min-width: 780px) {
+  .pc-layout { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: baseline; }
+  .pc-controls { grid-column: 1 / -1; margin-bottom: 0; }
+  .pc-note { grid-area: 1 / 2; }
+}
 @container (max-width: 620px) {
   .pc-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin-top: 4px; }
   .pc-scrubber { grid-column: 1 / -1; grid-row: 1; }

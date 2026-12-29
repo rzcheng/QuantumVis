@@ -206,7 +206,7 @@ function ScaleToggle({ scale, onChange }: { scale: Scale; onChange: (scale: Scal
     ['magnitude', 'Magnitude', '|a|'], ['probability', 'Probability', '|a|²'],
   ];
   return <fieldset className="av-scale">
-    <legend>Bar height</legend>
+    <legend className="av-sr">Bar height</legend>
     <div>{options.map(([value, label, symbol]) => <label key={value} className={scale === value ? 'av-checked' : undefined}>
       <input type="radio" name={name} value={value} checked={scale === value} onChange={() => onChange(value)} />
       {label} <span className="mono">{symbol}</span>
@@ -265,7 +265,10 @@ export default function AmplitudeView({ state }: { state: QuantumState }) {
   };
 
   return <section className="av-view" aria-label="State vector amplitudes">
-    <ScaleToggle scale={scale} onChange={setScale} />
+    <div className="av-head">
+      <h3>Amplitudes</h3>
+      <ScaleToggle scale={scale} onChange={setScale} />
+    </div>
     <p className="av-caption">{scale === 'magnitude' ? 'Magnitude |a|' : 'Probability |a|²'} of each basis state, axis 0 to 1</p>
     <div className={`av-chart av-n${count}`} style={{ '--av-count': count } as CSSProperties}>
       <Axis />

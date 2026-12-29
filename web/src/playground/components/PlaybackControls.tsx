@@ -118,30 +118,32 @@ export default function PlaybackControls({ playback, circuit }: { playback: Play
   };
 
   return <section className="pc" aria-label="Playback" aria-describedby={noteId} tabIndex={-1} onKeyDown={onKeyDown}>
-    <p className="pc-status">
-      <span className="pc-count">{count}</span>
-      <span className="pc-separator"> · </span>
-      <span className="pc-detail">{detail}</span>
-      {transition && <span className="pc-exponent" aria-hidden="true">t = {gateExponent(transition).toFixed(2)}</span>}
-    </p>
-    <p className="pc-live" role="status">{announcement}</p>
-    <div className="pc-controls">
-      <div className="pc-transport">
-        <TransportButton icon="start" label="To start" disabled={!canGoBack} onPress={toStart} />
-        <TransportButton icon="previous" label="Previous step" disabled={!canGoBack} onPress={previous} />
-        <TransportButton icon={playing ? 'pause' : 'play'} label={playing ? 'Pause' : 'Play'} primary
-          disabled={last === 0} onPress={toggle} />
-        <TransportButton icon="next" label="Next step" disabled={!canGoForward} onPress={next} />
-        <TransportButton icon="end" label="To end" disabled={!canGoForward} onPress={toEnd} />
+    <div className="pc-layout">
+      <p className="pc-status">
+        <span className="pc-count">{count}</span>
+        <span className="pc-separator"> · </span>
+        <span className="pc-detail">{detail}</span>
+        {transition && <span className="pc-exponent" aria-hidden="true">t = {gateExponent(transition).toFixed(2)}</span>}
+      </p>
+      <p className="pc-live" role="status">{announcement}</p>
+      <div className="pc-controls">
+        <div className="pc-transport">
+          <TransportButton icon="start" label="To start" disabled={!canGoBack} onPress={toStart} />
+          <TransportButton icon="previous" label="Previous step" disabled={!canGoBack} onPress={previous} />
+          <TransportButton icon={playing ? 'pause' : 'play'} label={playing ? 'Pause' : 'Play'} primary
+            disabled={last === 0} onPress={toggle} />
+          <TransportButton icon="next" label="Next step" disabled={!canGoForward} onPress={next} />
+          <TransportButton icon="end" label="To end" disabled={!canGoForward} onPress={toEnd} />
+        </div>
+        <Scrubber playback={playback} valueText={status} />
+        <label className="pc-speed">
+          <span>Speed</span>
+          <select value={speed} onChange={event => playback.setSpeed(Number(event.currentTarget.value))}>
+            {SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}
+          </select>
+        </label>
       </div>
-      <Scrubber playback={playback} valueText={status} />
-      <label className="pc-speed">
-        <span>Speed</span>
-        <select value={speed} onChange={event => playback.setSpeed(Number(event.currentTarget.value))}>
-          {SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}
-        </select>
-      </label>
+      <p className="pc-note" id={noteId}><FrameNote reducedMotion={reducedMotion} /></p>
     </div>
-    <p className="pc-note" id={noteId}><FrameNote reducedMotion={reducedMotion} /></p>
   </section>;
 }

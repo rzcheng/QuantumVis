@@ -48,7 +48,7 @@ export default function BlochSphere({ vector, label, view, onView }: {
     <StateArrow vector={vector} rotation={rotation} radius={radius} />
   </>;
 
-  return <div className="bs-sphere">
+  return <div className={`bs-sphere ${compact ? 'bs-small' : ''}`}>
     <div ref={ref} className={`bs-stage ${dragging ? 'bs-dragging' : ''}`} tabIndex={0} role="group"
       aria-label={`Turn the view of ${label}`} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" {...handlers}>
       <svg className="bs-svg" role="img" aria-label={describeVector(label, vector)}
@@ -79,7 +79,7 @@ export function BlochPanel({ state, numbering }: { state: QuantumState; numberin
     <div className="bs-heading">
       {numbering && <span className="section-number">{numbering}</span>}
       <h3 id={headingId}>Bloch spheres</h3>
-      <p>Drag or use arrow keys to turn {vectors.length > 1 ? 'all spheres' : 'the sphere'}.</p>
+      <p>Drag to turn</p>
       <button type="button" onClick={() => setView(DEFAULT_VIEW)}>Reset view</button>
     </div>
     <div className="bs-grid" data-count={vectors.length}>

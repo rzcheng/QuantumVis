@@ -134,7 +134,7 @@ function LessonList({ lessons, onStart, returnTo }: {
 
   return <>
     <h2 className="lp-title">Guided lessons</h2>
-    <p className="lp-lead">Each step loads a circuit you can play, edit and take apart. Undo brings back the circuit you have now.</p>
+    <p className="lp-lead">Each step loads a circuit to play and edit. Undo brings back the one you have now.</p>
     <ul className="lp-lessons" ref={list}>
       {lessons.map((lesson, index) => {
         const tasks = lesson.steps.filter(step => step.task).length;
