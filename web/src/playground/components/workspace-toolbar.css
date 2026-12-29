@@ -1,0 +1,34 @@
+.wt { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.wt button { font-size: 14px; }
+.wt button[aria-disabled="true"] { color: #828b91; border-color: var(--border); background: var(--surface); cursor: default; }
+.wt-label { color: var(--muted); font-size: 14px; }
+.wt-qubits { display: flex; align-items: center; gap: 10px; }
+.wt-stepper { display: flex; align-items: center; }
+.wt-stepper button { width: 40px; padding: 0; font-size: 18px; line-height: 1; }
+.wt-stepper button:first-child { border-radius: 4px 0 0 4px; }
+.wt-stepper button:last-child { border-radius: 0 4px 4px 0; }
+.wt-stepper button:focus-visible { position: relative; z-index: 1; outline-offset: 2px; }
+.wt-stepper output { display: grid; place-items: center; width: 40px; height: 40px; border-block: 1px solid #657179; font-size: 15px; }
+.wt-history { display: flex; gap: 8px; }
+.wt-notice { flex: 1 1 240px; margin: 0; min-height: 21px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+.wt-presets > button { display: flex; align-items: center; gap: 8px; }
+.wt-presets > button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wt-presets > button[aria-expanded="true"] { border-color: var(--accent); }
+.wt-backdrop { position: fixed; inset: 0; z-index: 20; }
+.wt-menu { position: absolute; z-index: 21; top: 48px; left: 0; width: min(420px, 100%); margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid #657179; border-radius: 5px; box-shadow: 0 10px 28px rgb(0 0 0 / 45%); }
+.wt-menu li + li { border-top: 1px solid var(--border); }
+.wt-menu button { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; align-items: baseline; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; }
+.wt-menu button:focus-visible { outline-offset: -2px; }
+.wt-name { font-weight: 600; font-size: 15px; }
+.wt-menu [aria-current] .wt-name { color: var(--accent); }
+.wt-menu [aria-current] .wt-name::after { content: ' · open now'; font-weight: 400; font-size: 13px; }
+.wt-size { color: var(--muted); font-size: 13px; }
+.wt-description { grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+@media (max-width: 480px) {
+  .wt { justify-content: space-between; gap: 10px 12px; }
+  .wt-history { width: 100%; }
+  .wt-history button { flex: 1; }
+  .wt-notice { flex-basis: 100%; }
+}
